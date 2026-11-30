@@ -337,6 +337,9 @@ tr.sep-grupo td{background:transparent!important;color:#f2a63b;font-weight:700;f
 .cmv-cats{display:grid;gap:6px;margin-top:14px}.cmv-cats>div{display:grid;grid-template-columns:140px 1fr 90px 50px;gap:10px;align-items:center;font-size:13px}.cmv-cats small{color:var(--mute);text-align:right}.cmv-cats b{text-align:right}
 .cmv-hist{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px}.cmv-hist>div{text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px}.cmv-hist>div.sel{border-color:#f2a63b}.cmv-hist small{display:block;color:var(--mute);font-size:11px}.cmv-hist b.bom{color:#8fe0b8}.cmv-hist b.ok{color:#f7c77a}.cmv-hist b.ruim{color:#f3a497}
 @media (max-width:560px){.cmv-cats>div{grid-template-columns:100px 1fr 76px}.cmv-cats small{display:none}}
+.reg-card{margin-bottom:10px;padding:14px 16px}.reg-card.pago{opacity:.65}.reg-topo{display:flex;justify-content:space-between;gap:10px}.reg-total{font-size:20px}
+table.reg-linhas{width:100%;margin:8px 0;font-size:14px}table.reg-linhas td{padding:4px 0;border-bottom:1px solid var(--line);cursor:pointer}table.reg-linhas td.n{text-align:right}table.reg-linhas td.neg{color:#f3a497}
+.reg-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -1639,6 +1642,34 @@ async function abaPagamentos() {
         ${diasVis.length < 7 ? `<button class="link-btn" id="todos-dias">Mostrar seg e ter (feriado)</button>` : W.todosDias ? `<button class="link-btn" id="todos-dias">Esconder dias fechados</button>` : ""}</div>
       <p class="dica"><b>Como lançar:</b> escolha a banda acima → ela aparece na tabela → toque na noite em que tocou e o cachê do cadastro já aparece. Tocou a mais ou cobrou extra? É só mudar o valor. Tocou 2x na semana? Marque as duas noites. Apagar o valor tira a noite.</p>`;
   }
+  if (W.sub === "registrados" && !EQ) {
+    // 13º, taxa de serviço, salário e descontos (plano médico, vale) da equipe com carteira — por mês de competência
+    const hojeM = iso(new Date()).slice(0, 7); W.compReg ||= hojeM;
+    const { data: pe } = await sb.from("pagamentos_equipe").select("*").gte("competencia", addDias(W.compReg + "-01", -200)).order("competencia");
+    const regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo);
+    const doMes = (pe || []).filter(r => r.competencia.slice(0, 7) === W.compReg);
+    const pend = (pe || []).filter(r => r.status !== "pago" && r.competencia.slice(0, 7) < W.compReg);
+    const porPes = {}; doMes.forEach(r => (porPes[r.pessoa_id] ||= []).push(r));
+    W._pe = Object.fromEntries((pe || []).map(r => [r.id, r]));
+    const mesesOpc = [...new Set([...(pe || []).map(r => r.competencia.slice(0, 7)), hojeM])].sort();
+    const nomeMes = k => `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}`;
+    const ordemTipo = t => ["salário", "13º", "serviço"].indexOf(t) + 1 || (/plano|vale|desconto/i.test(t) ? 9 : 5);
+    const pesIds = Object.keys(porPes).sort((a, b) => (P[a]?.nome || "").localeCompare(P[b]?.nome || ""));
+    let tot = 0, totPago = 0; const porTipo = {};
+    doMes.forEach(r => { tot += +r.valor; if (r.status === "pago") totPago += +r.valor; porTipo[r.tipo] = (porTipo[r.tipo] || 0) + +r.valor; });
+    corpo = `<div class="add-banda-topo"><select id="reg-mes" style="width:auto;min-width:180px">${mesesOpc.map(k => `<option value="${k}" ${k === W.compReg ? "selected" : ""}>${nomeMes(k)}</option>`).join("")}</select>
+        <button class="btn peq" id="reg-add">＋ Lançar valor</button><button class="btn sec peq" id="reg-pes">＋ Pessoa registrada</button></div>
+      ${pend.length ? `<div class="msg erro" style="margin-bottom:10px">Há ${pend.length} lançamento(s) de meses anteriores ainda a pagar.</div>` : ""}
+      <div class="grade kpis" style="margin-bottom:12px"><div class="kpi"><div class="rot">Total do mês</div><div class="val">${brl(tot)}</div><div class="det">${Object.entries(porTipo).sort((a, b) => ordemTipo(a[0]) - ordemTipo(b[0])).map(([t, v]) => `${esc(t)} ${brl(v)}`).join(" · ")}</div></div>
+        <div class="kpi"><div class="rot">Falta pagar</div><div class="val">${brl(tot - totPago)}</div><div class="det">${pesIds.filter(id => porPes[id].some(r => r.status !== "pago")).length} pessoa(s)</div></div></div>
+      ${pesIds.map(id => { const p = P[id], rs = porPes[id].sort((a, b) => ordemTipo(a.tipo) - ordemTipo(b.tipo)), t = rs.reduce((s, r) => s + +r.valor, 0), pago = rs.every(r => r.status === "pago");
+        return `<div class="card reg-card ${pago ? "pago" : ""}"><div class="reg-topo"><div><b>${esc(p?.nome || "?")}</b>${p?.funcao ? `<small class="sub2">${esc(p.funcao)}</small>` : ""}</div>
+          <div style="text-align:right"><b class="reg-total">${brl(t)}</b><small class="sub2">${pago ? "pago " + (rs[0].pago_em ? br(rs[0].pago_em).slice(0, 5) : "") : "a pagar"}</small></div></div>
+          <table class="reg-linhas">${rs.map(r => `<tr data-reg="${r.id}"><td>${esc(r.tipo)}${r.observacao ? ` <small class="mute">${esc(r.observacao)}</small>` : ""}</td><td class="n ${+r.valor < 0 ? "neg" : ""}">${+r.valor < 0 ? "− " + brl(-r.valor) : brl(+r.valor)}</td></tr>`).join("")}</table>
+          <div class="reg-acoes">${p?.pix_chave ? `<span class="mute" style="font-size:13px">Pix: ${esc(p.pix_chave)}</span><button class="btn sec peq" data-copypix="${esc(p.pix_chave)}">Copiar Pix</button><button class="btn sec peq" data-copyval="${nfmt(t, 2)}">Copiar valor</button>` : `<span class="tag ruim">sem Pix</span>`}
+            <button class="btn peq ${pago ? "sec" : ""}" data-regpago="${id}">${pago ? "Desfazer pago" : "Marcar pago ✓"}</button></div></div>`; }).join("") || `<div class="vazio">Nada lançado em ${nomeMes(W.compReg)}.</div>`}
+      <p class="dica">Toque numa linha para corrigir ou apagar. Descontos (plano médico, vale) entram negativos e já saem do total.</p>`;
+  }
   if (W.sub === "ponto" && !EQ) {
     const tz = { timeZone: "America/Sao_Paulo" };
     const hm = t => new Date(t).toLocaleTimeString("pt-BR", { ...tz, hour: "2-digit", minute: "2-digit" });
@@ -1700,7 +1731,7 @@ async function abaPagamentos() {
     <div class="card kpi"><div class="rot">Falta pagar</div><div class="val" style="color:${tFre + tServ + tBan - pago > 0 ? "var(--amber2)" : "var(--green)"}">${brl0(tFre + tServ + tBan - pago)}</div><div class="det">já pago ${brl0(pago)}${SV.incluir ? " · inclui o " + SV.percentual + "%" : ""}</div></div>
   </div>
   <div class="card" style="margin-top:14px">
-    <div class="segmentos">${[["freelas", "Freelas"], ["bandas", "Bandas"], ...(EQ ? [] : [["pagar", "Para pagar"], ["ponto", "Ponto"]])].map(([k, n]) => `<button class="${W.sub === k ? "sel" : ""}" data-sub="${k}">${n}</button>`).join("")}</div>
+    <div class="segmentos">${[["freelas", "Freelas"], ["bandas", "Bandas"], ...(EQ ? [] : [["pagar", "Para pagar"], ["registrados", "Equipe registrada"], ["ponto", "Ponto"]])].map(([k, n]) => `<button class="${W.sub === k ? "sel" : ""}" data-sub="${k}">${n}</button>`).join("")}</div>
     ${corpo}</div>`;
 
   // ---------- eventos ----------
@@ -1819,6 +1850,33 @@ async function abaPagamentos() {
       bb.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const q = semAcento(bb.value), ach = (W._dispB || []).filter(x => semAcento(x.nome).includes(q));
         if (ach.length === 1) addB(ach[0]); else if (!ach.length && bb.value.trim() && !EQ && confirm(`Nenhuma banda "${bb.value.trim()}" no cadastro. Cadastrar agora?`)) editarPessoa({ tipo: "banda", nome: bb.value.trim(), ativo: true }, "banda", async p => { if (p?.id) addB(p); else recarregar(); }); }; }
     if ($("#nova-bd")) $("#nova-bd").onclick = () => editarPessoa(null, "banda", async p => { if (p?.id) addB(p); else recarregar(); });
+  }
+  if (W.sub === "registrados") {
+    $("#reg-mes").onchange = e => { W.compReg = e.target.value; recarregar(); };
+    document.querySelectorAll("[data-copypix]").forEach(b => b.onclick = () => copiar(b.dataset.copypix, b));
+    document.querySelectorAll("[data-copyval]").forEach(b => b.onclick = () => copiar(b.dataset.copyval, b));
+    document.querySelectorAll("[data-regpago]").forEach(b => b.onclick = async () => { const ids = Object.values(W._pe).filter(r => String(r.pessoa_id) === b.dataset.regpago && r.competencia.slice(0, 7) === W.compReg).map(r => r.id);
+      const pagar = !Object.values(W._pe).filter(r => ids.includes(r.id)).every(r => r.status === "pago"); b.disabled = true;
+      const { error } = await sb.from("pagamentos_equipe").update({ status: pagar ? "pago" : "a pagar", pago_em: pagar ? iso(new Date()) : null }).in("id", ids); if (error) alertaSalvar(error.message); recarregar(); });
+    const TIPOS_REG = ["salário", "13º", "serviço", "férias", "plano médico", "vale", "outro"];
+    const dlgReg = r => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
+      d.innerHTML = `<h3>${r ? "Corrigir lançamento" : "Lançar valor"}</h3><form id="f-reg">
+        <label>Pessoa</label><select name="p" required>${regs.map(p => `<option value="${p.id}" ${r?.pessoa_id === p.id ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
+        <div class="linha-form"><div><label>Tipo</label><select name="t">${TIPOS_REG.map(t => `<option ${r?.tipo === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div><label>Valor (R$)</label><input name="v" inputmode="decimal" required value="${r ? nfmt(Math.abs(+r.valor), 2) : ""}"></div></div>
+        <label>Mês de competência</label><input name="c" type="month" value="${(r?.competencia || W.compReg + "-01").slice(0, 7)}">
+        <label>Observação</label><input name="o" value="${esc(r?.observacao || "")}" placeholder="opcional">
+        <p class="dica">Plano médico e vale são descontos: digite o valor normal, o painel desconta.</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${r ? `<button type="button" class="btn sec" id="reg-del" style="margin-right:auto">Apagar</button>` : ""}<button type="button" class="btn sec" id="reg-c">Cancelar</button><button class="btn">Salvar</button></div></form>`;
+      d.showModal(); $("#reg-c").onclick = () => d.close();
+      if (r) $("#reg-del").onclick = async () => { if (!confirm("Apagar este lançamento?")) return; await sb.from("pagamentos_equipe").delete().eq("id", r.id); d.close(); recarregar(); };
+      $("#f-reg").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), t = f.get("t"), v = Math.abs(numBR(f.get("v")));
+        const linha = { pessoa_id: +f.get("p"), tipo: t, valor: /plano|vale/i.test(t) ? -v : v, competencia: f.get("c") + "-01", observacao: f.get("o").trim() || null };
+        const { error } = r ? await sb.from("pagamentos_equipe").update(linha).eq("id", r.id) : await sb.from("pagamentos_equipe").insert(linha);
+        if (error) return alertaSalvar(error.message); W.compReg = f.get("c"); d.close(); recarregar(); }; };
+    $("#reg-add").onclick = () => dlgReg(null);
+    document.querySelectorAll("[data-reg]").forEach(tr => tr.onclick = () => dlgReg(W._pe[tr.dataset.reg]));
+    $("#reg-pes").onclick = () => editarPessoa({ tipo: "registrado", ativo: true }, "registrado", () => recarregar());
   }
   if (W.sub === "ponto") {
     const link = "https://www.vezpabar.com.br/#ponto";
