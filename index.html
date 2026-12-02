@@ -519,19 +519,25 @@ async function telaPonto() {
   const T = $("#tela-ponto"); T.classList.remove("hidden");
   const { data: equipe, error } = await sb.rpc("ponto_equipe");
   let sel = localStorage.getItem("vz_ponto_pessoa") || "";
+  // cada celular tem uma chave própria; o ponto de cada pessoa fica preso ao celular dela
+  let disp = localStorage.getItem("vz_ponto_disp");
+  if (!disp) { disp = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)) + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("vz_ponto_disp", disp); }
+  const dono = localStorage.getItem("vz_ponto_dono") || "";
+  const daqui = dono && equipe?.some(p => String(p.id) === dono) ? equipe.filter(p => String(p.id) === dono) : equipe;
+  if (dono && daqui !== equipe) sel = dono;
   const hora = () => new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   T.innerHTML = `<div class="ponto-box">
     <div class="marca2" style="justify-content:center;margin-bottom:6px"><img class="logo-img" src="logo.jpg" alt="Vezpa" style="width:52px;height:52px"><div><b style="font-size:20px">Ponto Vezpa</b><span>entrada e saída da equipe</span></div></div>
     <div class="relogio" id="pt-relogio">${hora()}</div>
     <div class="data-h">${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" })}</div>
     ${error ? `<div class="ponto-res erro">Sem conexão. Tente de novo em instantes.</div>` : !equipe?.length ? `<div class="ponto-res erro">Ninguém com PIN cadastrado ainda. Peça para a gerência cadastrar o seu.</div>` : `
-    <div class="passo">1. Quem é você?</div>
-    <div class="ponto-nomes">${equipe.map(p => `<button data-pp="${p.id}" class="${String(p.id) === sel ? "sel" : ""}">${esc(p.nome)}${p.funcao ? `<small>${esc(p.funcao)}</small>` : ""}</button>`).join("")}</div>
+    <div class="passo">1. ${daqui !== equipe ? "Este celular é o ponto de" : "Quem é você?"}</div>
+    <div class="ponto-nomes">${daqui.map(p => `<button data-pp="${p.id}" class="${String(p.id) === sel ? "sel" : ""}">${esc(p.nome)}${p.funcao ? `<small>${esc(p.funcao)}</small>` : ""}</button>`).join("")}</div>
     <div class="passo">2. Seu PIN</div>
     <input id="pt-pin" class="ponto-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
     <div class="ponto-acoes"><button class="ent" data-acao="entrada">Entrada</button><button class="sai" data-acao="saida">Saída</button></div>
     <div id="pt-res"></div>
-    <p class="dica" style="text-align:center;margin-top:16px">O ponto só funciona no Vezpa (até 150 m do bar) e usa a localização do celular. O horário é o do sistema.</p>`}
+    <p class="dica" style="text-align:center;margin-top:16px">O ponto só funciona no Vezpa e usa a localização do celular. Cada pessoa bate só no próprio celular: o primeiro ponto liga o seu nome a este aparelho. O horário é o do sistema.</p>`}
   </div>`;
   setInterval(() => { const r = $("#pt-relogio"); if (r) r.textContent = hora(); }, 10000);
   T.querySelectorAll("[data-pp]").forEach(b => b.onclick = () => { sel = b.dataset.pp; localStorage.setItem("vz_ponto_pessoa", sel); T.querySelectorAll("[data-pp]").forEach(x => x.classList.toggle("sel", x === b)); $("#pt-pin").focus(); });
@@ -544,11 +550,12 @@ async function telaPonto() {
     T.querySelectorAll("[data-acao]").forEach(x => x.disabled = true); res(true, "📍 Conferindo sua localização…");
     const fim = () => T.querySelectorAll("[data-acao]").forEach(x => x.disabled = false);
     navigator.geolocation.getCurrentPosition(async pos => {
-      const { data: r, error } = await sb.rpc("bater_ponto", { p_pessoa: +sel, p_pin: pin, p_acao: b.dataset.acao, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude });
+      const { data: r, error } = await sb.rpc("bater_ponto", { p_pessoa: +sel, p_pin: pin, p_acao: b.dataset.acao, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_disp: disp });
       fim();
       if (error) return res(false, "Não consegui registrar. Tente de novo.");
       if (!r.ok) return res(false, esc(r.erro));
       $("#pt-pin").value = "";
+      if (!dono) { localStorage.setItem("vz_ponto_dono", sel); }
       const nome = T.querySelector(`[data-pp="${sel}"]`)?.childNodes[0]?.textContent || "";
       res(true, r.acao === "entrada" ? `✅ <b>Entrada às ${r.hora}</b><br>Bom trabalho, ${esc(nome.split(" ")[0])}! 🐝` : `👋 <b>Saída às ${r.hora}</b><br>Você entrou às ${r.entrada} · ${String(r.horas).replace(".", ",")} h hoje. Até a próxima!`);
     }, err => { fim(); res(false, err.code === 1 ? "Você precisa permitir a localização para bater o ponto (toque no cadeado do navegador → Localização → Permitir)." : "Não consegui pegar sua localização. Vá para perto da porta e tente de novo."); },
@@ -1697,8 +1704,8 @@ async function abaPagamentos() {
       </tbody></table></div>
       <p class="dica">Toque num horário para corrigir (esqueceu de bater a saída, por exemplo). ${jor ? `Jornada normal: <b>${String(jor).replace(".", ",")} h</b> por noite; o que passar aparece em laranja como extra.` : `Quando definir a jornada normal (botão "Jornada e raio"), as horas extras aparecem em destaque.`} As horas extras são só informação: se for pagar, lance no Bônus do freela.</p>
       <div class="passo" style="margin-top:18px">PIN da equipe <small>${comPin} de ${freelasAtivos.length} com PIN</small></div>
-      <div class="chips-bd">${freelasAtivos.map(p => `<button class="chip-bd" data-pin="${p.id}" style="${p.pin_hash ? "border-color:var(--teal);color:var(--teal)" : ""}">${p.pin_hash ? "✓" : "＋"} ${esc(nomeBonitoPessoa(p.nome))}</button>`).join("")}</div>
-      <p class="dica">Toque no nome para criar ou trocar o PIN (4 números). Passe o PIN pessoalmente; ele não fica visível depois.</p>`;
+      <div class="chips-bd">${freelasAtivos.map(p => `<button class="chip-bd" data-pin="${p.id}" style="${p.pin_hash ? "border-color:var(--teal);color:var(--teal)" : ""}">${p.pin_hash ? "✓" : "＋"} ${esc(nomeBonitoPessoa(p.nome))}${p.ponto_disp ? " 📱" : ""}</button>`).join("")}</div>
+      <p class="dica">Toque no nome para criar ou trocar o PIN (4 números). Passe o PIN pessoalmente; ele não fica visível depois. 📱 = ponto já ligado ao celular da pessoa: cada um só bate no próprio aparelho, e um celular não serve para duas pessoas. Se alguém trocar de celular, toque no nome para liberar.</p>`;
   }
   if (W.sub === "pagar") {
     const itens = [
@@ -1890,9 +1897,12 @@ async function abaPagamentos() {
       }, () => { alert("Não consegui pegar a localização. Libere o GPS para o site e tente de novo."); recarregar(); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); };
     if ($("#pt-config")) $("#pt-config").onclick = async () => { const pc = W._pc || {};
       const j = prompt("Jornada normal por noite, em horas (ex.: 8 ou 7,5). Deixe vazio para só mostrar as horas.", pc.jornada ? String(pc.jornada).replace(".", ",") : ""); if (j === null) return;
-      const r = prompt("Raio máximo do bar para bater ponto, em metros:", pc.raio || 150); if (r === null) return;
+      const r = prompt("Raio máximo do bar para bater ponto, em metros:", pc.raio || 200); if (r === null) return;
       await sb.from("config").upsert({ chave: "ponto", valor: { ...pc, jornada: j.trim() ? numBR(j) : null, raio: Math.max(50, parseInt(r) || 150) } }); recarregar(); };
     document.querySelectorAll("[data-pin]").forEach(b => b.onclick = async () => { const p = P[b.dataset.pin];
+      if (p.ponto_disp && confirm(`${nomeBonitoPessoa(p.nome)} já tem o ponto ligado a um celular.\n\nOK = liberar para ela(e) usar um celular novo (trocou de aparelho, limpou o navegador).\nCancelar = só mexer no PIN.`)) {
+        const { error } = await sb.rpc("liberar_celular_ponto", { p_pessoa: p.id }); if (error) return alertaSalvar(error.message);
+        alert(`Pronto. O próximo ponto que ${nomeBonitoPessoa(p.nome)} bater liga o nome dela(e) ao celular novo.`); return recarregar(); }
       const pin = prompt(`PIN de 4 números para ${nomeBonitoPessoa(p.nome)}${p.pin_hash ? " (deixe vazio para remover o PIN)" : ""}:`); if (pin === null) return;
       if (pin.trim() && !/^\d{4}$/.test(pin.trim())) return alert("O PIN precisa ter exatamente 4 números.");
       const { error } = await sb.rpc("definir_pin", { p_pessoa: p.id, p_pin: pin.trim() }); if (error) return alertaSalvar(error.message);
