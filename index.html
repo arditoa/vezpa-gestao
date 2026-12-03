@@ -1689,7 +1689,7 @@ async function abaPagamentos() {
     const colsP = dias.filter(d => diasVis.includes(d) || (pts || []).some(r => noiteDe(r.entrada) === d));
     const horas = r => r.saida ? (new Date(r.saida) - new Date(r.entrada)) / 3600e3 : 0;
     const hfmt = h => h.toFixed(1).replace(".", ",") + " h";
-    const freelasAtivos = pessoas.filter(p => p.tipo === "freela" && p.ativo).sort((a, b) => (FIXO[b.id] ? 1 : 0) - (FIXO[a.id] ? 1 : 0) || a.nome.localeCompare(b.nome));
+    const freelasAtivos = pessoas.filter(p => (p.tipo === "freela" || p.tipo === "registrado") && p.ativo).sort((a, b) => (b.tipo === "registrado") - (a.tipo === "registrado") || (FIXO[b.id] ? 1 : 0) - (FIXO[a.id] ? 1 : 0) || a.nome.localeCompare(b.nome));
     const linhasP = Object.keys(porP).map(id => P[id]).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome));
     W._ptRows = Object.fromEntries((pts || []).map(r => [r.id, r]));
     const comPin = freelasAtivos.filter(p => p.pin_hash).length;
@@ -1700,11 +1700,11 @@ async function abaPagamentos() {
         const cel = colsP.map(d => { const rs = porP[p.id][d] || []; if (!rs.length) return `<td class="c" data-pt-novo="${p.id}:${d}"><span class="mute">·</span></td>`;
           return `<td class="c">${rs.map(r => { const h = horas(r); tot += h; const x = jor && h > jor ? h - jor : 0; ext += x;
             return `<div data-pt="${r.id}" title="${r.origem === "manual" ? "lançado à mão" : "celular · " + (r.dist_entrada ?? "?") + " m do bar"}">${hm(r.entrada)}–${r.saida ? hm(r.saida) : `<span class="sem-saida">sem saída</span>`}${r.saida ? `<br><small class="${x ? "hx" : "mute"}">${hfmt(h)}${x ? " (+" + hfmt(x) + ")" : ""}</small>` : ""}${r.origem === "manual" ? " ✎" : ""}</div>`; }).join("")}</td>`; }).join("");
-        return `<tr><td><b>${esc(nomeBonitoPessoa(p.nome))}</b>${FIXO[p.id] ? ` <span class="tag">fixo</span>` : ""}</td>${cel}<td class="n"><b>${hfmt(tot)}</b></td>${jor ? `<td class="n ${ext ? "hx" : "mute"}">${ext ? hfmt(ext) : "—"}</td>` : ""}</tr>`; }).join("") || `<tr><td colspan="12" class="vazio"><span class="vazio-txt">Ninguém bateu ponto nesta semana ainda.</span></td></tr>`}
+        return `<tr><td><b>${esc(nomeBonitoPessoa(p.nome))}</b>${p.tipo === "registrado" ? ` <span class="tag">folha</span>` : FIXO[p.id] ? ` <span class="tag">fixo</span>` : ""}</td>${cel}<td class="n"><b>${hfmt(tot)}</b></td>${jor ? `<td class="n ${ext ? "hx" : "mute"}">${ext ? hfmt(ext) : "—"}</td>` : ""}</tr>`; }).join("") || `<tr><td colspan="12" class="vazio"><span class="vazio-txt">Ninguém bateu ponto nesta semana ainda.</span></td></tr>`}
       </tbody></table></div>
       <p class="dica">Toque num horário para corrigir (esqueceu de bater a saída, por exemplo). ${jor ? `Jornada normal: <b>${String(jor).replace(".", ",")} h</b> por noite; o que passar aparece em laranja como extra.` : `Quando definir a jornada normal (botão "Jornada e raio"), as horas extras aparecem em destaque.`} As horas extras são só informação: se for pagar, lance no Bônus do freela.</p>
       <div class="passo" style="margin-top:18px">PIN da equipe <small>${comPin} de ${freelasAtivos.length} com PIN</small></div>
-      <div class="chips-bd">${freelasAtivos.map(p => `<button class="chip-bd" data-pin="${p.id}" style="${p.pin_hash ? "border-color:var(--teal);color:var(--teal)" : ""}">${p.pin_hash ? "✓" : "＋"} ${esc(nomeBonitoPessoa(p.nome))}${p.ponto_disp ? " 📱" : ""}</button>`).join("")}</div>
+      <div class="chips-bd">${freelasAtivos.map(p => `<button class="chip-bd" data-pin="${p.id}" style="${p.pin_hash ? "border-color:var(--teal);color:var(--teal)" : ""}">${p.pin_hash ? "✓" : "＋"} ${esc(nomeBonitoPessoa(p.nome))}${p.tipo === "registrado" ? " · folha" : ""}${p.ponto_disp ? " 📱" : ""}</button>`).join("")}</div>
       <p class="dica">Toque no nome para criar ou trocar o PIN (4 números). Passe o PIN pessoalmente; ele não fica visível depois. 📱 = ponto já ligado ao celular da pessoa: cada um só bate no próprio aparelho, e um celular não serve para duas pessoas. Se alguém trocar de celular, toque no nome para liberar.</p>`;
   }
   if (W.sub === "pagar") {
