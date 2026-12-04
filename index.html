@@ -1650,32 +1650,57 @@ async function abaPagamentos() {
       <p class="dica"><b>Como lançar:</b> escolha a banda acima → ela aparece na tabela → toque na noite em que tocou e o cachê do cadastro já aparece. Tocou a mais ou cobrou extra? É só mudar o valor. Tocou 2x na semana? Marque as duas noites. Apagar o valor tira a noite.</p>`;
   }
   if (W.sub === "registrados" && !EQ) {
-    // 13º, taxa de serviço, salário e descontos (plano médico, vale) da equipe com carteira — por mês de competência
-    const hojeM = iso(new Date()).slice(0, 7); W.compReg ||= hojeM;
-    const { data: pe } = await sb.from("pagamentos_equipe").select("*").gte("competencia", addDias(W.compReg + "-01", -200)).order("competencia");
-    const regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo);
-    const doMes = (pe || []).filter(r => r.competencia.slice(0, 7) === W.compReg);
-    const pend = (pe || []).filter(r => r.status !== "pago" && r.competencia.slice(0, 7) < W.compReg);
-    const porPes = {}; doMes.forEach(r => (porPes[r.pessoa_id] ||= []).push(r));
-    W._pe = Object.fromEntries((pe || []).map(r => [r.id, r]));
-    const mesesOpc = [...new Set([...(pe || []).map(r => r.competencia.slice(0, 7)), hojeM])].sort();
+    // Equipe com carteira: salário (dia 05), 13º, serviço e descontos. Organizado por "o que falta pagar" + histórico por mês trabalhado.
+    const hojeM = iso(new Date()).slice(0, 7);
+    const mesAnt = k => { const [a, m] = k.split("-").map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`; };
+    const { data: pe } = await sb.from("pagamentos_equipe").select("*").gte("competencia", addDias(hojeM + "-01", -400)).order("competencia");
+    const todos = pe || [];
+    W._pe = Object.fromEntries(todos.map(r => [r.id, r]));
     const nomeMes = k => `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}`;
     const ordemTipo = t => ["salário", "13º", "serviço"].indexOf(t) + 1 || (/plano|vale|desconto/i.test(t) ? 9 : 5);
-    const pesIds = Object.keys(porPes).sort((a, b) => (P[a]?.nome || "").localeCompare(P[b]?.nome || ""));
-    let tot = 0, totPago = 0; const porTipo = {};
-    doMes.forEach(r => { tot += +r.valor; if (r.status === "pago") totPago += +r.valor; porTipo[r.tipo] = (porTipo[r.tipo] || 0) + +r.valor; });
-    corpo = `<div class="add-banda-topo"><select id="reg-mes" style="width:auto;min-width:180px">${mesesOpc.map(k => `<option value="${k}" ${k === W.compReg ? "selected" : ""}>${nomeMes(k)}</option>`).join("")}</select>
-        <button class="btn peq" id="reg-add">＋ Lançar valor</button><button class="btn sec peq" id="reg-pes">＋ Pessoa registrada</button></div>
-      ${pend.length ? `<div class="msg erro" style="margin-bottom:10px">Há ${pend.length} lançamento(s) de meses anteriores ainda a pagar.</div>` : ""}
-      <div class="grade kpis" style="margin-bottom:12px"><div class="kpi"><div class="rot">Total do mês</div><div class="val">${brl(tot)}</div><div class="det">${Object.entries(porTipo).sort((a, b) => ordemTipo(a[0]) - ordemTipo(b[0])).map(([t, v]) => `${esc(t)} ${brl(v)}`).join(" · ")}</div></div>
-        <div class="kpi"><div class="rot">Falta pagar</div><div class="val">${brl(tot - totPago)}</div><div class="det">${pesIds.filter(id => porPes[id].some(r => r.status !== "pago")).length} pessoa(s)</div></div></div>
-      ${pesIds.map(id => { const p = P[id], rs = porPes[id].sort((a, b) => ordemTipo(a.tipo) - ordemTipo(b.tipo)), t = rs.reduce((s, r) => s + +r.valor, 0), pago = rs.every(r => r.status === "pago");
-        return `<div class="card reg-card ${pago ? "pago" : ""}"><div class="reg-topo"><div><b>${esc(p?.nome || "?")}</b>${p?.funcao ? `<small class="sub2">${esc(p.funcao)}</small>` : ""}</div>
-          <div style="text-align:right"><b class="reg-total">${brl(t)}</b><small class="sub2">${pago ? "pago " + (rs[0].pago_em ? br(rs[0].pago_em).slice(0, 5) : "") : "a pagar"}</small></div></div>
-          <table class="reg-linhas">${rs.map(r => `<tr data-reg="${r.id}"><td>${esc(r.tipo)}${r.observacao ? ` <small class="mute">${esc(r.observacao)}</small>` : ""}</td><td class="n ${+r.valor < 0 ? "neg" : ""}">${+r.valor < 0 ? "− " + brl(-r.valor) : brl(+r.valor)}</td></tr>`).join("")}</table>
-          <div class="reg-acoes">${p?.pix_chave ? `<span class="mute" style="font-size:13px">Pix: ${esc(p.pix_chave)}</span><button class="btn sec peq" data-copypix="${esc(p.pix_chave)}">Copiar Pix</button><button class="btn sec peq" data-copyval="${nfmt(t, 2)}">Copiar valor</button>` : `<span class="tag ruim">sem Pix</span>`}
-            <button class="btn peq ${pago ? "sec" : ""}" data-regpago="${id}">${pago ? "Desfazer pago" : "Marcar pago ✓"}</button></div></div>`; }).join("") || `<div class="vazio">Nada lançado em ${nomeMes(W.compReg)}.</div>`}
-      <p class="dica">Toque numa linha para corrigir ou apagar. Descontos (plano médico, vale) entram negativos e já saem do total.</p>`;
+    const sinal = v => +v < 0 ? "− " + brl(-v) : brl(+v);
+    const nomeP = id => P[id]?.nome || "?";
+    // padrão do histórico: mês trabalhado anterior (o salário de novembro é pago em 05/12)
+    W.compReg ||= mesAnt(hojeM);
+    const mesesOpc = [...new Set([...todos.map(r => r.competencia.slice(0, 7)), mesAnt(hojeM), hojeM])].sort().reverse();
+
+    // 1) A PAGAR AGORA — tudo que está em aberto, de qualquer mês, por pessoa
+    const abertos = todos.filter(r => r.status !== "pago");
+    const abPes = {}; abertos.forEach(r => (abPes[r.pessoa_id] ||= []).push(r));
+    const abIds = Object.keys(abPes).sort((a, b) => nomeP(a).localeCompare(nomeP(b)));
+    const totAberto = abertos.reduce((s, r) => s + +r.valor, 0);
+    const blocoPagar = abIds.length ? `
+      <div class="passo">A pagar agora <small>${abIds.length} Pix · ${brl(totAberto)}</small></div>
+      ${abIds.map(id => { const p = P[id], rs = abPes[id].sort((a, b) => a.competencia.localeCompare(b.competencia) || ordemTipo(a.tipo) - ordemTipo(b.tipo)), t = rs.reduce((s, r) => s + +r.valor, 0);
+        return `<div class="card reg-card"><div class="reg-topo"><div><b>${esc(nomeP(id))}</b><small class="sub2">${p?.pix_chave ? "Pix " + esc(p.pix_chave) : "sem Pix cadastrado"}</small></div>
+          <div style="text-align:right"><b class="reg-total">${brl(t)}</b><small class="sub2">valor do Pix</small></div></div>
+          <table class="reg-linhas">${rs.map(r => `<tr data-reg="${r.id}"><td>${esc(r.tipo)} <small class="mute">ref. ${nomeMes(r.competencia.slice(0, 7)).toLowerCase()}${r.observacao ? " · " + esc(r.observacao) : ""}</small></td><td class="n ${+r.valor < 0 ? "neg" : ""}">${sinal(r.valor)}</td></tr>`).join("")}</table>
+          <div class="reg-acoes">${p?.pix_chave ? `<button class="btn sec peq" data-copypix="${esc(p.pix_chave)}">Copiar Pix</button><button class="btn sec peq" data-copyval="${nfmt(t, 2)}">Copiar valor</button>` : `<span class="tag ruim">sem Pix</span>`}
+            <button class="btn peq" data-pagaraberto="${id}">Marcar pago ✓</button></div></div>`; }).join("")}
+      <div class="acoes-pag"><button class="btn sec" id="reg-copiar-lista">Copiar lista de Pix</button></div>
+      <pre id="reg-lista" class="hidden">${esc(abIds.map(id => { const t = abPes[id].reduce((s, r) => s + +r.valor, 0); return `${nomeP(id)} — ${brl(t)} — Pix ${P[id]?.pix_chave || "SEM PIX"}`; }).join("\n") + `\nTotal — ${brl(totAberto)}`)}</pre>`
+      : `<div class="msg ok" style="margin-top:0">Equipe registrada em dia: nada a pagar ✔</div>`;
+
+    // 2) HISTÓRICO — por mês trabalhado, cada linha com seu próprio status
+    const doMes = todos.filter(r => r.competencia.slice(0, 7) === W.compReg);
+    const porPes = {}; doMes.forEach(r => (porPes[r.pessoa_id] ||= []).push(r));
+    const pesIds = Object.keys(porPes).sort((a, b) => nomeP(a).localeCompare(nomeP(b)));
+    const porTipo = {}; let tot = 0; doMes.forEach(r => { tot += +r.valor; porTipo[r.tipo] = (porTipo[r.tipo] || 0) + +r.valor; });
+    const blocoHist = `
+      <div class="passo" style="margin-top:22px">Histórico por mês trabalhado
+        <select id="reg-mes" style="width:auto;min-width:170px;margin-left:8px">${mesesOpc.map(k => `<option value="${k}" ${k === W.compReg ? "selected" : ""}>${nomeMes(k)}</option>`).join("")}</select></div>
+      ${doMes.length ? `<div class="sub" style="margin-bottom:8px">Total ${brl(tot)} · ${Object.entries(porTipo).sort((a, b) => ordemTipo(a[0]) - ordemTipo(b[0])).map(([t, v]) => `${esc(t)} ${sinal(v)}`).join(" · ")}</div>
+      <table class="pag"><thead><tr><th>Pessoa</th><th>Lançamento</th><th class="n">Valor</th><th>Situação</th></tr></thead><tbody>
+      ${pesIds.map(id => porPes[id].sort((a, b) => ordemTipo(a.tipo) - ordemTipo(b.tipo)).map((r, i, rs) => `<tr data-reg="${r.id}" style="cursor:pointer">
+        ${i === 0 ? `<td rowspan="${rs.length}" style="vertical-align:top"><b>${esc(nomeP(id))}</b><small class="sub2">${brl(rs.reduce((s, x) => s + +x.valor, 0))}</small></td>` : ""}
+        <td>${esc(r.tipo)}${r.observacao ? ` <small class="mute">${esc(r.observacao)}</small>` : ""}</td>
+        <td class="n" style="${+r.valor < 0 ? "color:#f3a497" : ""}">${sinal(r.valor)}</td>
+        <td>${r.status === "pago" ? `<span class="tag bom">pago${r.pago_em ? " " + br(r.pago_em).slice(0, 5) : ""}</span>` : `<span class="tag ok">a pagar</span>`}</td></tr>`).join("")).join("")}
+      </tbody></table>` : `<div class="vazio">Nada lançado referente a ${nomeMes(W.compReg)}.</div>`}`;
+
+    corpo = `<div class="add-banda-topo"><button class="btn peq" id="reg-folha">＋ Lançar folha do mês</button><button class="btn sec peq" id="reg-add">＋ Lançar um valor</button><button class="btn sec peq" id="reg-pes">＋ Pessoa registrada</button></div>
+      ${blocoPagar}${blocoHist}
+      <p class="dica"><b>Como funciona:</b> o salário é pago no dia 05 do mês seguinte, então a folha de novembro é lançada como <b>“referente a novembro”</b> e paga em 05/12. Em cima ficam só os Pix em aberto; embaixo, o histórico de cada mês com o status de cada linha. Toque numa linha para corrigir ou apagar. Plano médico e vale entram como desconto.</p>`;
   }
   if (W.sub === "ponto" && !EQ) {
     const tz = { timeZone: "America/Sao_Paulo" };
@@ -1728,10 +1753,10 @@ async function abaPagamentos() {
   }
 
   $("#conteudo").innerHTML = `
-  <div class="cab-sec"><div><h2>Pagamentos da semana</h2><p>${EQ ? "Lance quem trabalhou e as bandas de cada noite" : "Freelas e bandas da semana, com o Pix de cada um"}</p></div>
-    <div class="filtros semana-nav"><button class="btn sec peq" id="sem-ant">‹</button><b>${semanaTxt}</b><button class="btn sec peq" id="sem-prox">›</button>
+  <div class="cab-sec"><div><h2>${W.sub === "registrados" ? "Equipe registrada" : "Pagamentos da semana"}</h2><p>${W.sub === "registrados" ? "Salário (dia 05), 13º, serviço e descontos de quem tem carteira" : EQ ? "Lance quem trabalhou e as bandas de cada noite" : "Freelas e bandas da semana, com o Pix de cada um"}</p></div>
+    <div class="filtros semana-nav ${W.sub === "registrados" ? "hidden" : ""}"><button class="btn sec peq" id="sem-ant">‹</button><b>${semanaTxt}</b><button class="btn sec peq" id="sem-prox">›</button>
       <label class="cal-btn" title="Escolher a semana no calendário">📅<input type="date" id="sem-cal" value="${ini}"></label><button class="btn sec peq" id="sem-hoje">Semana atual</button></div></div>
-  <div class="grade kpis ${EQ ? "hidden" : ""}">
+  <div class="grade kpis ${EQ || W.sub === "registrados" ? "hidden" : ""}">
     <div class="card kpi"><div class="rot">Freelas</div><div class="val">${brl0(tFre)}</div><div class="det">${fr.filter(l => Object.keys(l.dias_valores || {}).length).length} pessoas trabalharam · ${nDiarias} diárias${SV.incluir ? " · + " + brl0(tServ) + " de " + SV.percentual + "%" : ""}</div></div>
     <div class="card kpi"><div class="rot">Bandas</div><div class="val">${brl0(tBan)}</div><div class="det">${bd.length} cachês</div></div>
     <div class="card kpi destaque"><div class="rot">Custo da semana (diárias + cachês)</div><div class="val">${brl0(tFre + tBan)}</div><div class="det">${fatSemana ? pct((tFre + tBan) / fatSemana) + " do faturamento (" + brl0(fatSemana) + ")" : "faturamento ainda não importado"}</div></div>
@@ -1862,9 +1887,33 @@ async function abaPagamentos() {
     $("#reg-mes").onchange = e => { W.compReg = e.target.value; recarregar(); };
     document.querySelectorAll("[data-copypix]").forEach(b => b.onclick = () => copiar(b.dataset.copypix, b));
     document.querySelectorAll("[data-copyval]").forEach(b => b.onclick = () => copiar(b.dataset.copyval, b));
-    document.querySelectorAll("[data-regpago]").forEach(b => b.onclick = async () => { const ids = Object.values(W._pe).filter(r => String(r.pessoa_id) === b.dataset.regpago && r.competencia.slice(0, 7) === W.compReg).map(r => r.id);
-      const pagar = !Object.values(W._pe).filter(r => ids.includes(r.id)).every(r => r.status === "pago"); b.disabled = true;
-      const { error } = await sb.from("pagamentos_equipe").update({ status: pagar ? "pago" : "a pagar", pago_em: pagar ? iso(new Date()) : null }).in("id", ids); if (error) alertaSalvar(error.message); recarregar(); });
+    document.querySelectorAll("[data-pagaraberto]").forEach(b => b.onclick = async () => {
+      const rs = Object.values(W._pe).filter(r => String(r.pessoa_id) === b.dataset.pagaraberto && r.status !== "pago");
+      const t = rs.reduce((s, r) => s + +r.valor, 0);
+      if (!confirm(`Confirmar Pix de ${brl(t)} para ${P[b.dataset.pagaraberto]?.nome || "?"} como pago hoje?`)) return; b.disabled = true;
+      const { error } = await sb.from("pagamentos_equipe").update({ status: "pago", pago_em: iso(new Date()) }).in("id", rs.map(r => r.id)); if (error) alertaSalvar(error.message); recarregar(); });
+    if ($("#reg-copiar-lista")) $("#reg-copiar-lista").onclick = e => copiar($("#reg-lista").textContent, e.target);
+    $("#reg-folha").onclick = () => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
+      const hojeK = iso(new Date()).slice(0, 7), [ay, am] = hojeK.split("-").map(Number), ant = am === 1 ? `${ay - 1}-12` : `${ay}-${String(am - 1).padStart(2, "0")}`;
+      const COLS = [["salário", "Salário"], ["13º", "13º / complemento"], ["serviço", "Serviço"], ["plano médico", "Plano médico (−)"]];
+      d.innerHTML = `<h3>Lançar folha do mês</h3><form id="f-folha">
+        <label>Referente a (mês trabalhado)</label><input name="c" type="month" value="${ant}" required>
+        <p class="dica" style="margin-top:4px">Ex.: o salário pago em 05/12 é referente a novembro. Deixe em branco o que não tiver.</p>
+        <div class="rolagem"><table class="pag"><thead><tr><th>Pessoa</th>${COLS.map(([, n]) => `<th class="n">${n}</th>`).join("")}<th class="n">Pix</th></tr></thead><tbody>
+        ${regs.map(p => `<tr><td><b>${esc(p.nome)}</b></td>${COLS.map(([t]) => `<td><input class="dia" style="width:96px" inputmode="decimal" data-fp="${p.id}" data-ft="${t}" placeholder="0,00"></td>`).join("")}<td class="n" data-ftot="${p.id}">—</td></tr>`).join("")}
+        </tbody><tfoot><tr><td><b>Total</b></td><td colspan="${COLS.length}"></td><td class="n"><b id="f-tot">—</b></td></tr></tfoot></table></div>
+        <label>Observação (vale para todos)</label><input name="o" placeholder="opcional">
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn sec" id="ff-c">Cancelar</button><button class="btn">Salvar folha</button></div></form>`;
+      d.showModal(); $("#ff-c").onclick = () => d.close();
+      const val = i => { const v = Math.abs(numBR(i.value || "0")) || 0; return /plano|vale/i.test(i.dataset.ft) ? -v : v; };
+      const somar = () => { let g = 0; regs.forEach(p => { const t = [...d.querySelectorAll(`[data-fp="${p.id}"]`)].reduce((s, i) => s + val(i), 0); g += t; d.querySelector(`[data-ftot="${p.id}"]`).textContent = t ? brl(t) : "—"; }); $("#f-tot").textContent = g ? brl(g) : "—"; };
+      d.querySelectorAll("[data-fp]").forEach(i => i.oninput = somar);
+      $("#f-folha").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), c = f.get("c"), o = f.get("o").trim() || null;
+        const linhas = [...d.querySelectorAll("[data-fp]")].filter(i => val(i)).map(i => ({ pessoa_id: +i.dataset.fp, tipo: i.dataset.ft, valor: val(i), competencia: c + "-01", observacao: o, status: "a pagar" }));
+        if (!linhas.length) return alert("Preencha pelo menos um valor.");
+        const ja = Object.values(W._pe).filter(r => r.competencia.slice(0, 7) === c && r.tipo === "salário" && linhas.some(l => l.tipo === "salário" && l.pessoa_id === r.pessoa_id));
+        if (ja.length && !confirm(`Já existe salário referente a ${c.slice(5)}/${c.slice(0, 4)} para ${[...new Set(ja.map(r => P[r.pessoa_id]?.nome))].join(", ")}. Lançar de novo mesmo assim?`)) return;
+        const { error } = await sb.from("pagamentos_equipe").insert(linhas); if (error) return alertaSalvar(error.message); W.compReg = c; d.close(); recarregar(); }; };
     const TIPOS_REG = ["salário", "13º", "serviço", "férias", "plano médico", "vale", "outro"];
     const dlgReg = r => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
       d.innerHTML = `<h3>${r ? "Corrigir lançamento" : "Lançar valor"}</h3><form id="f-reg">
