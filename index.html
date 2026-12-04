@@ -593,6 +593,7 @@ const ICONE = {
   equipe: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11a3 3 0 100-6M21 20c0-2-1.5-4-4-4.6"/>',
   contagem: '<path d="M9 4h6v3H9zM6 6h12v15H6z"/><path d="M9 12l2 2 4-4"/>',
   pedido: '<path d="M3 4h2l2.5 11h11L21 8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  "pag-equipe": '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M16 5.5h5M16 9h5M16 12.5h3"/>',
   pagamentos: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
   cadastros: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17c1-2 2.5-3 4-3s3 1 4 3"/>',
   importar: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
@@ -616,6 +617,7 @@ const ABAS = [
   { id: "pedido", nome: "Pedido sugerido", grupo: "Operação", papeis: ["dona", "gerente"], fn: abaPedido },
   { id: "pagamentos", nome: "Pagamentos da semana", grupo: "Financeiro", papeis: ["dona", "gerente", "caixa"], fn: abaPagamentos },
   { id: "notas", nome: "Notas e boletos", grupo: "Financeiro", papeis: ["dona", "gerente", "caixa"], fn: abaNotas },
+  { id: "pag-equipe", nome: "Pagamento equipe", grupo: "Financeiro", papeis: ["dona", "gerente"], fn: abaPagEquipe },
   { id: "perfil", nome: "Perfil dos clientes", grupo: "Clientes", papeis: ["dona", "gerente"], fn: abaPerfil },
   { id: "aniversarios", nome: "Aniversariantes", grupo: "Clientes", papeis: ["dona", "gerente"], fn: abaAniversarios },
   { id: "ranking", nome: "Ranking do mês", grupo: "Clientes", papeis: ["dona", "gerente"], fn: abaRanking },
@@ -684,11 +686,13 @@ async function atualizarSelos() {
     sb.from("freelas").select("id,valor").eq("status", "a pagar").gte("semana_inicio", ini),
     sb.from("pagamentos_bandas").select("id").eq("status", "a pagar").gte("data", ini).lte("data", hoje),
   ]);
+  const { data: peq } = await sb.from("pagamentos_equipe").select("pessoa_id").neq("status", "pago");
   const atras = (notas || []).filter(n => n.vencimento && n.vencimento < hoje).length, conferir = (notas || []).filter(n => n.status === "a conferir").length;
   const pend = (fr || []).filter(f => +f.valor > 0).length + (bd || []).length;
   const marcar = (id, n, alerta, titulo) => { const b = $(`#abas [data-aba="${id}"]`); if (!b) return; b.querySelector(".selo-n")?.remove(); if (n) b.insertAdjacentHTML("beforeend", `<span class="selo-n ${alerta ? "alerta" : ""}" title="${titulo}">${n}</span>`); };
   marcar("notas", atras || conferir, !!atras, atras ? "boletos atrasados" : "notas a conferir");
   marcar("pagamentos", pend, false, "pagamentos a fazer (semana atual e anterior)");
+  marcar("pag-equipe", new Set((peq || []).map(r => r.pessoa_id)).size, false, "Pix da equipe registrada em aberto");
 }
 
 // ============ DADOS ============
@@ -1515,7 +1519,10 @@ const nomeBonitoPessoa = n => { const t = String(n || "").trim(); if (!t || t !=
 const fatSemanaCalc = res => res.reduce((s, r) => s + +r.faturamento, 0);
 const semanaDe = d => addDias(d, -((dow(d) - 3 + 7) % 7)); // semana começa na quarta
 const W = { sub: "freelas", timers: {} };
+// Financeiro → "Pagamento equipe" (salário, 13º, serviço da equipe registrada) usa o mesmo motor, sem as abas da semana
+function abaPagEquipe() { W.sub = "registrados"; return abaPagamentos(); }
 async function abaPagamentos() {
+  if (S.aba === "pagamentos" && W.sub === "registrados") W.sub = "freelas";
   // 24/11 — antes de recarregar, termina de gravar o que ainda estava esperando (senão a tela voltava sem o último dia digitado)
   if (W.pendentes) { Object.values(W.pendentes).forEach(f => f()); await Promise.all(Object.values(W.salvando || {})); }
   W.ini ??= semanaDe(addDias(diaOperacionalHoje(), -1));
@@ -1753,7 +1760,7 @@ async function abaPagamentos() {
   }
 
   $("#conteudo").innerHTML = `
-  <div class="cab-sec"><div><h2>${W.sub === "registrados" ? "Equipe registrada" : "Pagamentos da semana"}</h2><p>${W.sub === "registrados" ? "Salário (dia 05), 13º, serviço e descontos de quem tem carteira" : EQ ? "Lance quem trabalhou e as bandas de cada noite" : "Freelas e bandas da semana, com o Pix de cada um"}</p></div>
+  <div class="cab-sec"><div><h2>${W.sub === "registrados" ? "Pagamento equipe" : "Pagamentos da semana"}</h2><p>${W.sub === "registrados" ? "Salário (dia 05), 13º, serviço e descontos de quem tem carteira" : EQ ? "Lance quem trabalhou e as bandas de cada noite" : "Freelas e bandas da semana, com o Pix de cada um"}</p></div>
     <div class="filtros semana-nav ${W.sub === "registrados" ? "hidden" : ""}"><button class="btn sec peq" id="sem-ant">‹</button><b>${semanaTxt}</b><button class="btn sec peq" id="sem-prox">›</button>
       <label class="cal-btn" title="Escolher a semana no calendário">📅<input type="date" id="sem-cal" value="${ini}"></label><button class="btn sec peq" id="sem-hoje">Semana atual</button></div></div>
   <div class="grade kpis ${EQ || W.sub === "registrados" ? "hidden" : ""}">
@@ -1763,7 +1770,7 @@ async function abaPagamentos() {
     <div class="card kpi"><div class="rot">Falta pagar</div><div class="val" style="color:${tFre + tServ + tBan - pago > 0 ? "var(--amber2)" : "var(--green)"}">${brl0(tFre + tServ + tBan - pago)}</div><div class="det">já pago ${brl0(pago)}${SV.incluir ? " · inclui o " + SV.percentual + "%" : ""}</div></div>
   </div>
   <div class="card" style="margin-top:14px">
-    <div class="segmentos">${[["freelas", "Freelas"], ["bandas", "Bandas"], ...(EQ ? [] : [["pagar", "Para pagar"], ["registrados", "Equipe registrada"], ["ponto", "Ponto"]])].map(([k, n]) => `<button class="${W.sub === k ? "sel" : ""}" data-sub="${k}">${n}</button>`).join("")}</div>
+    <div class="segmentos ${W.sub === "registrados" ? "hidden" : ""}">${[["freelas", "Freelas"], ["bandas", "Bandas"], ...(EQ ? [] : [["pagar", "Para pagar"], ["ponto", "Ponto"]])].map(([k, n]) => `<button class="${W.sub === k ? "sel" : ""}" data-sub="${k}">${n}</button>`).join("")}</div>
     ${corpo}</div>`;
 
   // ---------- eventos ----------
