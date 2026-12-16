@@ -652,6 +652,54 @@ async function telaCheckin() {
   buscar();
 }
 
+// ============ ABA: ANÁLISE DE BANDAS (faturamento × entrada × cachê, noite a noite) ============
+const AB = {};
+async function abaAnaliseBandas() {
+  const [{ data: pags, error }, fats, servs, prods] = await Promise.all([
+    sb.from("pagamentos_bandas").select("data,atracao,valor").order("data"),
+    todos(() => sb.from("vw_resumo_diario").select("dia,faturamento").order("dia")),
+    todos(() => sb.from("servicos_noite").select("dia,codigo,servico,qtd,bruto").order("dia").order("codigo")),
+    todos(() => sb.from("vw_vendas_produto_dia").select("dia,produto,qtd,faturamento").ilike("produto", "entrada%").order("dia").order("produto")),
+  ]);
+  if (error) throw error;
+  const N = {}, noite = d => N[d] ??= { d, fat: null, ent: 0, pag: 0, cache: 0, atr: [], temServ: false };
+  fats.forEach(f => noite(f.dia).fat = +f.faturamento);
+  servs.forEach(r => { const n = noite(r.dia); n.temServ = true; if (ehServicoEntrada(r.servico)) { n.ent += +r.bruto; n.pag += +r.qtd; } });
+  prods.forEach(r => { const n = noite(r.dia); n.ent += +r.faturamento; n.pag += +r.qtd; });
+  (pags || []).forEach(b => { const n = noite(b.data); n.cache += +b.valor; n.atr.push(nomeBonitoPessoa(b.atracao)); });
+  // só entram noites com atração lançada e vendas já importadas
+  const todasN = Object.values(N).filter(n => n.cache > 0 && n.fat != null).sort((a, b) => b.d.localeCompare(a.d));
+  const meses = [...new Set(todasN.map(n => n.d.slice(0, 7)))];
+  AB.mes ??= meses[0] || "tudo"; AB.dia ??= "";
+  const L = todasN.filter(n => (AB.mes === "tudo" || n.d.startsWith(AB.mes)) && (AB.dia === "" || dow(n.d) === +AB.dia));
+  const soma = a => a.reduce((t, n) => ({ fat: t.fat + n.fat, ent: t.ent + n.ent, pag: t.pag + n.pag, cache: t.cache + n.cache, ok: t.ok + (n.ent >= n.cache) }), { fat: 0, ent: 0, pag: 0, cache: 0, ok: 0 });
+  const T = soma(L), saldo = v => `<b style="color:${v >= 0 ? "var(--green)" : "var(--red)"}">${v >= 0 ? "+" : "−"} ${brl0(Math.abs(v))}</b>`;
+  const peso = t => t.fat ? `<span class="tag ${t.cache / t.fat > .2 ? "ruim" : t.cache / t.fat < .1 ? "bom" : "ok"}">${pct(t.cache / t.fat)}</span>` : "—";
+  const grupos = (chave, rot) => Object.entries(L.reduce((g, n) => { [...new Set(chave(n))].forEach(k => (g[k] ??= []).push(n)); return g; }, {})).map(([k, a]) => ({ nome: rot(k), k, n: a.length, ...soma(a) }));
+  const porDia = grupos(n => [dow(n.d)], k => DIAS_LONGO[k]).sort((a, b) => ((+a.k + 4) % 7) - ((+b.k + 4) % 7));
+  const porAtr = grupos(n => [n.atr.join(" + ")], k => k).sort((a, b) => b.fat / b.n - a.fat / a.n);
+  const tabG = (tit, sub, G, col) => `<div class="card"><h3>${tit}</h3><div class="sub">${sub}</div><div class="rolagem"><table><thead><tr><th>${col}</th><th class="n">Noites</th><th class="n">Faturamento/noite</th><th class="n">Entrada/noite</th><th class="n">Cachê/noite</th><th class="n">Se pagou na porta</th><th class="n">Saldo na porta</th></tr></thead><tbody>
+    ${G.map(g => `<tr><td><b>${esc(g.nome)}</b></td><td class="n">${g.n}</td><td class="n">${brl0(g.fat / g.n)}</td><td class="n">${brl0(g.ent / g.n)}</td><td class="n">${brl0(g.cache / g.n)}</td><td class="n">${g.ok} de ${g.n}</td><td class="n">${saldo(g.ent - g.cache)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  $("#conteudo").innerHTML = `
+  <div class="cab-sec"><div><h2>Análise de bandas</h2><p>Cada noite com atração: quanto faturou, quanto entrou na porta e quanto custou</p></div>
+    <div class="filtros"><select id="ab-mes" aria-label="Mês" style="width:auto">${meses.map(m => `<option value="${m}" ${m === AB.mes ? "selected" : ""}>${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join("")}<option value="tudo" ${AB.mes === "tudo" ? "selected" : ""}>Todo o período</option></select>
+      <select id="ab-dia" aria-label="Dia da semana" style="width:auto"><option value="">Todos os dias</option>${[3, 4, 5, 6, 0, 1, 2].map(w => `<option value="${w}" ${String(w) === AB.dia ? "selected" : ""}>${DIAS_LONGO[w]}</option>`).join("")}</select></div></div>
+  <div class="grade kpis">
+    <div class="card kpi"><div class="rot">Faturamento das noites</div><div class="val">${brl0(T.fat)}</div><div class="det">${L.length} ${L.length === 1 ? "noite" : "noites"} com atração · só produtos</div></div>
+    <div class="card kpi"><div class="rot">Entrada</div><div class="val">${brl0(T.ent)}</div><div class="det">${nfmt(T.pag)} pagantes</div></div>
+    <div class="card kpi"><div class="rot">Cachês</div><div class="val">${brl0(T.cache)}</div><div class="det">${T.fat ? pct(T.cache / T.fat) + " do faturamento" : ""}</div></div>
+    <div class="card kpi destaque"><div class="rot">Saldo na porta</div><div class="val">${T.ent >= T.cache ? "+" : "−"} ${brl0(Math.abs(T.ent - T.cache))}</div><div class="det">${T.ok} de ${L.length} se pagaram só com a entrada</div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Noite a noite</h3><div class="sub">Saldo na porta = entrada − cachês</div>
+    <div class="rolagem" style="max-height:none"><table><thead><tr><th>Noite</th><th>Atração</th><th class="n">Faturamento</th><th class="n">Entrada</th><th class="n">Cachê</th><th class="n">Cachê % do fat.</th><th class="n">Saldo na porta</th><th>Se pagou?</th></tr></thead><tbody>
+    ${L.map(n => `<tr><td style="white-space:nowrap">${DIAS[dow(n.d)]} ${br(n.d).slice(0, AB.mes === "tudo" ? 10 : 5)}</td><td>${esc(n.atr.join(" + "))}</td><td class="n"><b>${brl0(n.fat)}</b></td><td class="n">${n.ent ? `${brl0(n.ent)}<small class="sub2" style="white-space:nowrap">${nfmt(n.pag)} pagantes</small>` : n.temServ ? "não cobrou" : "não importada"}</td><td class="n">${brl0(n.cache)}</td><td class="n">${peso(n)}</td><td class="n">${saldo(n.ent - n.cache)}</td><td>${n.ent >= n.cache ? `<span class="tag bom">na porta</span>` : `<span class="tag" style="white-space:nowrap">não só na porta</span>`}</td></tr>`).join("") || `<tr><td colspan="8" class="vazio">Nenhuma noite com atração neste filtro.</td></tr>`}
+    </tbody>${L.length ? `<tfoot><tr><td colspan="2"><b>Total</b></td><td class="n"><b>${brl0(T.fat)}</b></td><td class="n"><b>${brl0(T.ent)}</b></td><td class="n"><b>${brl0(T.cache)}</b></td><td class="n">${peso(T)}</td><td class="n">${saldo(T.ent - T.cache)}</td><td></td></tr></tfoot>` : ""}</table></div>
+    <p class="dica">O cachê vem de Pagamentos da semana; se faltar lançar banda ou DJ, o saldo aparece melhor do que foi. O faturamento é só de produtos: taxa de serviço e entrada ficam de fora (exceto a entrada lançada como produto no Epoc).</p></div>
+  ${L.length ? `<div style="margin-top:14px">${tabG("Por dia da semana", "Médias por noite, no filtro escolhido", porDia, "Dia")}</div><div style="margin-top:14px">${tabG("Por atração", "Banda e DJ da mesma noite aparecem juntos · da maior para a menor média de faturamento", porAtr, "Atração")}</div>` : ""}`;
+  $("#ab-mes").onchange = e => { AB.mes = e.target.value; abrir("bandas-analise"); };
+  $("#ab-dia").onchange = e => { AB.dia = e.target.value; abrir("bandas-analise"); };
+}
+
 // ============ ABA: CHECK-IN DOS FREELAS (painel) ============
 const LINK_CK = "https://www.vezpabar.com.br/#checkin";
 const QR_CK = `<svg viewBox="0 0 33 33" class="segno"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h5m2 0h1m1 0h4m1 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h5m1 0h1m2 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h2m5 0h1m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h7m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m1 0h2m1 0h1m3 0h2m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h4m1 0h2m2 0h3m-20 1h1m1 0h2m1 0h3m3 0h7m4 0h1m2 0h1m1 0h2m-29 1h2m2 0h2m1 0h3m1 0h2m3 0h4m2 0h3m3 0h1m-29 1h1m1 0h1m2 0h3m1 0h3m2 0h1m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2m-26 1h2m1 0h1m2 0h1m2 0h1m1 0h4m6 0h2m3 0h1m-29 1h2m4 0h1m1 0h2m2 0h1m4 0h1m2 0h1m4 0h2m-27 1h4m1 0h1m1 0h3m1 0h3m1 0h3m1 0h1m2 0h2m2 0h3m-28 1h2m1 0h4m1 0h1m1 0h2m1 0h1m2 0h1m1 0h6m1 0h3m-28 1h3m4 0h1m4 0h1m4 0h1m4 0h2m2 0h1m-28 1h1m5 0h7m5 0h1m1 0h2m2 0h2m1 0h1m-24 1h2m2 0h6m1 0h1m2 0h1m1 0h2m1 0h1m1 0h3m-28 1h1m1 0h2m1 0h2m2 0h2m4 0h4m2 0h3m2 0h1m-25 1h1m2 0h1m2 0h2m1 0h2m3 0h2m1 0h2m1 0h1m3 0h1m-26 1h3m1 0h2m1 0h2m1 0h3m2 0h2m1 0h8m-19 1h2m2 0h3m1 0h3m1 0h1m3 0h5m-29 1h7m1 0h2m1 0h1m1 0h1m4 0h3m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h2m1 0h2m3 0h1m1 0h1m1 0h1m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m2 0h4m1 0h1m2 0h2m1 0h5m1 0h1m-27 1h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h4m1 0h3m2 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m3 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m2 0h2m3 0h1m5 0h2m1 0h1m1 0h1m1 0h1m-28 1h7m1 0h4m1 0h1m4 0h3m4 0h1m1 0h1"/></svg>`;
@@ -724,6 +772,7 @@ const ICONE = {
   geral: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>',
   produtos: '<path d="M4 7l8-4 8 4-8 4-8-4zM4 7v10l8 4 8-4V7"/>',
   atracoes: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  "bandas-analise": '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/><circle cx="19" cy="6" r="2"/><path d="M21 6V2"/>',
   cruzamentos: '<path d="M4 4l16 16M20 4L4 20"/>',
   equipe: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11a3 3 0 100-6M21 20c0-2-1.5-4-4-4.6"/>',
   contagem: '<path d="M9 4h6v3H9zM6 6h12v15H6z"/><path d="M9 12l2 2 4-4"/>',
@@ -746,6 +795,7 @@ const ABAS = [
   { id: "geral", nome: "Faturamento", grupo: "Visão geral", papeis: ["dona", "gerente"], fn: abaGeral },
   { id: "produtos", nome: "Produtos", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaProdutos },
   { id: "atracoes", nome: "Atrações", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaAtracoes },
+  { id: "bandas-analise", nome: "Análise de bandas", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaAnaliseBandas },
   { id: "cruzamentos", nome: "Cruzamentos", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaCruzamentos },
   { id: "equipe", nome: "Equipe", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaEquipe },
   { id: "contagem", nome: "Contagem", grupo: "Operação", papeis: ["dona", "gerente", "caixa"], fn: abaContagem },
