@@ -953,6 +953,21 @@ async function abaHoje() {
     const atracoes = [...new Set([...(bandasDia || []).map(b => b.atracao), ...(info?.atracao && !(bandasDia || []).length ? [info.atracao] : [])])];
     const cl = climaD[dia];
     const { data: fech } = S.perfil.papel === "caixa" ? { data: null } : await sb.from("fechamento_noite").select("*").eq("data", dia).maybeSingle();
+    // 16/12 — entrada e taxa de serviço são "serviços" no Epoc e não vêm na venda de produtos
+    const vejoServ = S.perfil.papel !== "caixa";
+    const { data: servs } = vejoServ ? await sb.from("servicos_noite").select("dia,servico,qtd,bruto").in("dia", [dia, addDias(dia, -7)]) : { data: [] };
+    const somaServ = (d, f) => (servs || []).filter(r => r.dia === d && f(r.servico)).reduce((a, r) => ({ q: a.q + +r.qtd, v: a.v + +r.bruto }), { q: 0, v: 0 });
+    const temServ = d => (servs || []).some(r => r.dia === d), ehTaxa = n => /taxa|gorjeta|repique/i.test(n || "");
+    const entN = somaServ(dia, ehServicoEntrada), taxN = somaServ(dia, ehTaxa), outN = somaServ(dia, n => !ehServicoEntrada(n) && !ehTaxa(n));
+    const descN = fech ? +(fech.desconto || 0) + +(fech.rateio || 0) : 0;
+    const totN = +res.faturamento + entN.v + taxN.v + outN.v - descN;
+    const entA = somaServ(addDias(dia, -7), ehServicoEntrada);
+    const linhaTotal = !vejoServ ? "" : !temServ(dia) ? `<div class="aviso" style="margin-top:14px">A entrada e a taxa de serviço desta noite ainda não foram importadas do Epoc. O faturamento acima é só de produtos.</div>` : `
+    <div class="grade kpis" style="margin-top:14px">
+      <div class="card kpi"><div class="rot">Entrada</div><div class="val">${brl(entN.v)}</div><div class="det">${nfmt(entN.q)} pagantes${temServ(addDias(dia, -7)) ? ` · ${DIAS[dow(dia)]} anterior ${brl0(entA.v)}` : ""}</div></div>
+      <div class="card kpi"><div class="rot">Taxa de serviço</div><div class="val">${brl(taxN.v)}</div><div class="det">${res.faturamento ? pct(taxN.v / res.faturamento) + " dos produtos" : ""}</div></div>
+      <div class="card kpi destaque"><div class="rot">Total da noite</div><div class="val">${brl(totN)}</div><div class="det">produtos + entrada + serviço${outN.v ? " + outros " + brl0(outN.v) : ""}${descN ? " − descontos " + brl0(descN) : ""}</div></div>
+    </div>`;
     const ordenaH = h => (h < 6 ? h + 24 : h);
     const hs = (horas || []).sort((a, b) => ordenaH(a.hora) - ordenaH(b.hora));
     H.cat ??= "tudo";
@@ -973,13 +988,13 @@ async function abaHoje() {
         ${!ehUltimo ? `<button class="btn sec peq" id="d-ult">Última</button>` : `<span class="ao-vivo">Atualiza sozinho</span>`}</div></div>
     ${ehUltimo && !ehHoje ? `<div class="aviso">Os dados vêm da última importação do Epoc. Quando a integração automática com a API do Epoc for liberada, esta tela vai mostrar o movimento da noite em tempo real.</div>` : ""}
     <div class="grade kpis">
-      <div class="card kpi destaque"><div class="rot">Faturamento</div><div class="val">${brl(res.faturamento)}</div>
+      <div class="card kpi ${temServ(dia) ? "" : "destaque"}"><div class="rot">Produtos</div><div class="val">${brl(res.faturamento)}</div>
         <div class="det">${varia !== null ? `${varia >= 0 ? "▲" : "▼"} ${pct(Math.abs(varia))} vs ${DIAS[dow(dia)]} anterior (${brl0(comp.faturamento)})` : ""}${fech ? `<br>descontos ${brl0(+fech.desconto + +(fech.rateio || 0))} · líquido <b>${brl0(+fech.liquido)}</b>` : ""}</div></div>
       <div class="card kpi"><div class="rot">Itens vendidos</div><div class="val">${nfmt(res.itens)}</div><div class="det">${nfmt(res.lancamentos)} lançamentos</div></div>
       <div class="card kpi"><div class="rot">Valor médio por item</div><div class="val">${brl(res.faturamento / res.itens)}</div></div>
       <div class="card kpi"><div class="rot">Hora mais forte</div><div class="val">${hs.length ? String([...hs].sort((a, b) => b.faturamento - a.faturamento)[0].hora).padStart(2, "0") + "h" : "—"}</div>
         <div class="det">${hs.length ? brl0(Math.max(...hs.map(h => h.faturamento))) + " nessa hora" : ""}</div></div>
-    </div>
+    </div>${linhaTotal}
     <div class="grade dois" style="margin-top:14px">
       <div class="card"><h3>Vendas por hora</h3><div class="sub">Faturamento em cada hora da noite</div><div class="graf"><canvas id="g-hora"></canvas></div></div>
       <div class="card"><h3>Mais vendidos da noite</h3><div class="sub">Por faturamento</div>${chipsH}
