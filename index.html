@@ -298,6 +298,10 @@ tr.piscar td{background:#3a2612 !important;transition:background .3s}
 .ponto-acoes button{padding:18px;font-size:18px;font-weight:700;border-radius:14px;border:0;cursor:pointer}
 .ponto-acoes .ent{background:#2f9e6e;color:#fff}.ponto-acoes .sai{background:#c4553f;color:#fff}
 .ponto-res{margin-top:18px;padding:16px;border-radius:14px;text-align:center;font-size:17px}
+.ck-nomes{display:grid;gap:8px;margin:8px 0}.ck-nomes button{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:14px;text-align:left;cursor:pointer;font-size:16px}.ck-nomes button:hover{border-color:var(--amber)}.ck-nomes small,.ck-eu small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.ck-eu,.ck-ok{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}.ck-eu b{font-size:19px}.ck-ok .link-btn{margin:0;padding:8px 0}
+.ck-pix{display:grid;grid-template-columns:130px 1fr;gap:8px}.ck-go{padding:18px;font-size:18px;border-radius:14px}#ck-form input,#ck-form select,#ck-nome{font-size:16px}
+.ck-link{display:flex;gap:16px;align-items:center}.ck-qr{width:120px;flex:none;background:#fff;border-radius:8px;overflow:hidden}.ck-qr svg{display:block;width:100%}.ck-linha{display:flex;gap:8px;align-items:center;color:var(--ink)}.ck-linha input{width:auto}.ck-conf{display:flex;gap:6px;justify-content:flex-end}.ck-conf input{width:84px;padding:6px 8px;text-align:right}.ck-troca{margin-top:6px;font-size:13px;line-height:2}
 .ponto-res.ok{background:#173a2b;color:#8fe0b8}.ponto-res.erro{background:#3a1a17;color:#f3a497}
 table.ponto td.c{white-space:nowrap;font-size:13px;cursor:pointer}table.ponto td.c:hover{background:var(--panel2)}
 .hx{color:#f2a63b;font-weight:700}.sem-saida{color:#f3a497}
@@ -563,8 +567,139 @@ async function telaPonto() {
   });
 }
 
+// ============ CHECK-IN DO FREELA (link público: www.vezpabar.com.br/#checkin) ============
+// Já cadastrado: digita o nome, toca no seu cadastro e confirma. Novo: nome, Pix e contato de emergência.
+// A presença cai direto na folha da semana (função fazer_checkin no banco).
+async function telaCheckin() {
+  $("#tela-login").classList.add("hidden"); $("#app").classList.add("hidden");
+  const T = $("#tela-ponto"); T.classList.remove("hidden");
+  let disp = null; try { disp = localStorage.getItem("vz_ponto_disp"); } catch (_) {}
+  if (!disp) { disp = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)) + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2); try { localStorage.setItem("vz_ponto_disp", disp); } catch (_) {} }
+  const base = corpo => { T.innerHTML = `<div class="ponto-box"><div class="marca2" style="justify-content:center;margin-bottom:6px"><img class="logo-img" src="logo.jpg" alt="Vezpa" style="width:52px;height:52px"><div><b style="font-size:20px">Check-in Vezpa</b><span>freelas</span></div></div>
+    <div class="data-h">${new Date(diaOperacionalHoje() + "T12:00").toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</div>${corpo}</div>`; };
+  const feito = (nome, hora, extra = "") => base(`<div class="ponto-res ok" style="font-size:19px">✅ <b>Check-in feito às ${esc(hora)}</b><br>Bom trabalho, ${esc(nome.split(" ")[0])}! 🐝</div><p class="dica" style="text-align:center">Sua diária de hoje já está na folha da semana.${extra}</p>`);
+
+  const buscar = (txt = "") => {
+    base(`<label for="ck-nome">Seu nome</label><input id="ck-nome" autocomplete="off" placeholder="Digite seu nome" value="${esc(txt)}"><div id="ck-lista"></div>`);
+    let t, n = 0;
+    const inp = $("#ck-nome"), procurar = async () => {
+      const q = inp.value.trim(), eu = ++n;
+      if (q.length < 3) return ($("#ck-lista").innerHTML = "");
+      const { data, error } = await sb.rpc("checkin_buscar", { p_nome: q });
+      if (eu !== n || !$("#ck-lista")) return;
+      if (error) return ($("#ck-lista").innerHTML = `<div class="ponto-res erro">Sem conexão. Tente de novo em instantes.</div>`);
+      $("#ck-lista").innerHTML = `${data.length ? `<div class="passo">Toque no seu cadastro</div><div class="ck-nomes">${data.map((p, i) => `<button data-ck="${i}"><b>${esc(p.nome)}</b><small>${esc([p.funcao, p.pix ? "Pix: " + p.pix : "sem Pix"].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>` : `<p class="dica">Não achei nenhum cadastro com esse nome.</p>`}
+        <button class="btn ${data.length ? "sec" : ""} largo" id="ck-novo">${data.length ? "Não sou nenhum desses, é" : "É"} a minha primeira vez</button>`;
+      T.querySelectorAll("[data-ck]").forEach(b => b.onclick = () => ficha(data[+b.dataset.ck]));
+      $("#ck-novo").onclick = () => ficha(null, inp.value.trim());
+    };
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(procurar, 300); };
+    if (txt) procurar(); else inp.focus();
+  };
+
+  const ficha = (p, nomeNovo = "") => {
+    const pedePix = !p?.pix, pedeEm = !p?.emergencia;
+    base(`<form id="ck-form" novalidate>
+      ${p ? `<div class="ck-eu"><div><b>${esc(p.nome)}</b><small>${esc(p.funcao || "Freela")}</small></div><button type="button" class="btn sec peq" id="ck-trocar">Não sou eu</button></div>`
+        : `<label for="ck-n">Nome e sobrenome</label><input id="ck-n" autocomplete="name" value="${esc(nomeNovo)}">`}
+      ${p?.pix ? `<div class="ck-ok"><span>✓ Pix: ${esc(p.pix)}</span><button type="button" class="link-btn" id="ck-mudar-pix">Mudou?</button></div>` : ""}
+      <div id="ck-pix" class="${pedePix ? "" : "hidden"}"><label for="ck-chave">Chave Pix</label>
+        <div class="ck-pix"><select id="ck-tipo" aria-label="Tipo da chave Pix">${Object.entries(PIX_TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><input id="ck-chave" autocomplete="off" placeholder="Digite a chave"></div>
+        <label for="ck-titular">Titular do Pix <small>(só se for a conta de outra pessoa)</small></label><input id="ck-titular" autocomplete="off">
+        ${p?.pix ? `<p class="dica">A gerência confere antes de trocar. Até lá, vale o Pix atual.</p>` : ""}</div>
+      ${p?.emergencia ? `<div class="ck-ok"><span>✓ Contato de emergência cadastrado</span><button type="button" class="link-btn" id="ck-mudar-em">Mudou?</button></div>` : ""}
+      <div id="ck-em" class="${pedeEm ? "" : "hidden"}"><label for="ck-en">Contato de emergência: nome</label><input id="ck-en" autocomplete="off" placeholder="Ex.: Maria (mãe)">
+        <label for="ck-et">Telefone do contato, com DDD</label><input id="ck-et" type="tel" inputmode="tel" autocomplete="off" placeholder="(11) 90000-0000"></div>
+      <button class="btn largo ck-go" id="ck-go">Fazer check-in</button><div id="ck-res" aria-live="polite"></div>
+      ${p ? "" : `<button type="button" class="link-btn" id="ck-volta">‹ Voltar</button>`}
+      <p class="dica" style="text-align:center">Faça no Vezpa, com a localização ligada. O Pix é usado só para pagar você, e o contato só em emergência.</p></form>`);
+    if ($("#ck-trocar")) $("#ck-trocar").onclick = () => buscar();
+    if ($("#ck-volta")) $("#ck-volta").onclick = () => buscar($("#ck-n").value.trim());
+    const abre = (bt, alvo) => { if ($(bt)) $(bt).onclick = () => { const fechado = $(alvo).classList.toggle("hidden"); $(bt).textContent = fechado ? "Mudou?" : "Cancelar"; if (fechado) $(alvo).querySelectorAll("input").forEach(i => i.value = ""); }; };
+    abre("#ck-mudar-pix", "#ck-pix"); abre("#ck-mudar-em", "#ck-em");
+    const res = (ok, txt) => { $("#ck-res").innerHTML = `<div class="ponto-res ${ok ? "ok" : "erro"}">${esc(txt)}</div>`; };
+    $("#ck-form").onsubmit = e => {
+      e.preventDefault();
+      const tipo = $("#ck-tipo").value; let chave = $("#ck-chave").value.trim();
+      const nome = p ? null : $("#ck-n").value.trim(), en = $("#ck-en").value.trim(), et = $("#ck-et").value.replace(/\D/g, "");
+      if (!p && nome.split(/\s+/).length < 2) return res(false, "Escreva seu nome e sobrenome.");
+      if (chave) {
+        if (["cpf", "celular", "cnpj"].includes(tipo)) chave = chave.replace(/\D/g, "");
+        if (tipo === "celular" && chave.length === 13 && chave.startsWith("55")) chave = chave.slice(2);
+        if (tipo === "email") chave = chave.toLowerCase();
+        const certo = { cpf: /^\d{11}$/, celular: /^\d{11}$/, cnpj: /^\d{14}$/, email: /^\S+@\S+\.\S+$/, aleatoria: /^[\w-]{20,}$/ }[tipo].test(chave);
+        if (!certo) return res(false, `A chave não parece ser do tipo ${PIX_TIPOS[tipo]}. Confira o tipo e os números.`);
+      } else if (!$("#ck-pix").classList.contains("hidden")) return res(false, "Preencha a sua chave Pix.");
+      if (!$("#ck-em").classList.contains("hidden") && (!en || et.length < 10)) return res(false, "Contato de emergência: coloque o nome e o telefone com DDD.");
+      if (!navigator.geolocation) return res(false, "Este celular não libera a localização.");
+      $("#ck-go").disabled = true; res(true, "📍 Conferindo sua localização…");
+      const solta = txt => { $("#ck-go").disabled = false; res(false, txt); };
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const { data: r, error } = await sb.rpc("fazer_checkin", { p_disp: disp, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_pessoa: p?.id ?? null, p_nome: nome,
+          p_pix_tipo: chave ? tipo : null, p_pix_chave: chave || null, p_pix_nome: $("#ck-titular").value.trim() || null, p_emerg_nome: en || null, p_emerg_tel: et || null });
+        if (error) return solta("Não consegui registrar. Tente de novo.");
+        if (!r.ok) return solta(r.erro);
+        feito(r.nome, r.hora, r.pix_pendente ? " A troca do Pix vai para a gerência conferir." : "");
+      }, err => solta(err.code === 1 ? "Você precisa permitir a localização (toque no cadeado do navegador → Localização → Permitir)." : "Não consegui pegar sua localização. Vá para perto da porta e tente de novo."),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    };
+  };
+
+  base(`<div class="vazio">Carregando…</div>`);
+  const { data: meu } = await sb.rpc("checkin_meu", { p_disp: disp });
+  if (meu?.hoje) return feito(meu.pessoa.nome, meu.hoje);
+  if (meu?.pessoa) return ficha(meu.pessoa);
+  buscar();
+}
+
+// ============ ABA: CHECK-IN DOS FREELAS (painel) ============
+const LINK_CK = "https://www.vezpabar.com.br/#checkin";
+const QR_CK = `<svg viewBox="0 0 33 33" class="segno"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h5m2 0h1m1 0h4m1 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h5m1 0h1m2 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h2m5 0h1m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h7m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m1 0h2m1 0h1m3 0h2m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h4m1 0h2m2 0h3m-20 1h1m1 0h2m1 0h3m3 0h7m4 0h1m2 0h1m1 0h2m-29 1h2m2 0h2m1 0h3m1 0h2m3 0h4m2 0h3m3 0h1m-29 1h1m1 0h1m2 0h3m1 0h3m2 0h1m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2m-26 1h2m1 0h1m2 0h1m2 0h1m1 0h4m6 0h2m3 0h1m-29 1h2m4 0h1m1 0h2m2 0h1m4 0h1m2 0h1m4 0h2m-27 1h4m1 0h1m1 0h3m1 0h3m1 0h3m1 0h1m2 0h2m2 0h3m-28 1h2m1 0h4m1 0h1m1 0h2m1 0h1m2 0h1m1 0h6m1 0h3m-28 1h3m4 0h1m4 0h1m4 0h1m4 0h2m2 0h1m-28 1h1m5 0h7m5 0h1m1 0h2m2 0h2m1 0h1m-24 1h2m2 0h6m1 0h1m2 0h1m1 0h2m1 0h1m1 0h3m-28 1h1m1 0h2m1 0h2m2 0h2m4 0h4m2 0h3m2 0h1m-25 1h1m2 0h1m2 0h2m1 0h2m3 0h2m1 0h2m1 0h1m3 0h1m-26 1h3m1 0h2m1 0h2m1 0h3m2 0h2m1 0h8m-19 1h2m2 0h3m1 0h3m1 0h1m3 0h5m-29 1h7m1 0h2m1 0h1m1 0h1m4 0h3m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h2m1 0h2m3 0h1m1 0h1m1 0h1m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m2 0h4m1 0h1m2 0h2m1 0h5m1 0h1m-27 1h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h4m1 0h3m2 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m3 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m2 0h2m3 0h1m5 0h2m1 0h1m1 0h1m1 0h1m-28 1h7m1 0h4m1 0h1m4 0h3m4 0h1m1 0h1"/></svg>`;
+const CK = {};
+async function abaCheckins() {
+  const hoje = diaOperacionalHoje(); CK.dia ??= hoje;
+  const { data: L, error } = await sb.rpc("checkin_lista", { p_dia: CK.dia }); if (error) throw error;
+  const tel = t => t?.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t || "";
+  const G = gestor(), [fatD, ultD] = G ? await Promise.all([sb.from("vw_resumo_diario").select("faturamento").eq("dia", CK.dia).maybeSingle(), sb.from("vw_resumo_diario").select("dia").order("dia", { ascending: false }).limit(1).maybeSingle()]) : [];
+  const fat = +(fatD?.data?.faturamento || 0), ultima = ultD?.data?.dia, aConf = L.filter(c => !c.confirmado && c.na_folha != null);
+  const total = L.reduce((s, c) => s + +(c.na_folha || 0), 0);
+  $("#conteudo").innerHTML = `
+  <div class="cab-sec"><div><h2>Check-in dos freelas</h2><p>O freela confirma a presença no próprio celular e a diária já entra em Pagamentos da semana</p></div>
+    <div class="filtros semana-nav"><button class="btn sec peq" id="ck-ant" aria-label="Dia anterior">‹</button><b>${DIAS[dow(CK.dia)]} ${br(CK.dia).slice(0, 5)}</b><button class="btn sec peq" id="ck-prox" aria-label="Próximo dia" ${CK.dia >= hoje ? "disabled" : ""}>›</button>${CK.dia !== hoje ? `<button class="btn sec peq" id="ck-hoje">Hoje</button>` : `<button class="btn sec peq" id="ck-atual">↻ Atualizar</button>`}</div></div>
+  ${G ? `<div class="grade kpis" style="margin-bottom:14px">
+    <div class="card kpi"><div class="rot">Diárias dos check-ins</div><div class="val">${brl0(total)}</div><div class="det">${L.length} ${L.length === 1 ? "freela" : "freelas"}${aConf.length ? ` · ${aConf.length} a confirmar` : ""}</div></div>
+    <div class="card kpi"><div class="rot">Faturamento da noite</div><div class="val">${fat ? brl0(fat) : "—"}</div><div class="det">${fat ? pct(total / fat) + " foi para essas diárias" : `sem vendas desta noite${ultima ? " · última importada: " + br(ultima).slice(0, 5) : ""}`}</div>${fat ? "" : `<button class="btn sec peq" id="ck-epoc" style="margin-top:8px">Importar do Epoc</button>`}</div></div>` : ""}
+  <div class="card"><div class="ck-link"><div class="ck-qr">${QR_CK}</div><div><b>Link do check-in</b><p class="dica" style="margin:4px 0 10px">Deixe o QR na entrada da equipe ou mande o link no grupo. Só funciona perto do bar.</p>
+    <button class="btn sec peq" id="ck-copiar">Copiar link</button> <button class="btn sec peq" id="ck-imprimir">Imprimir QR</button></div></div></div>
+  <div class="card" style="margin-top:14px"><div class="passo" style="margin-top:0">${L.length} ${L.length === 1 ? "check-in" : "check-ins"} · ${brlI(total)} em diárias${G && aConf.length > 1 ? ` <button class="btn peq" id="ck-todas" style="margin-left:8px">Confirmar todas (${aConf.length})</button>` : ""}</div>
+    <div class="rolagem" style="max-height:none"><table class="pag"><thead><tr><th>Freela</th><th>Hora</th><th class="n">Diária</th><th>Contato de emergência</th><th>Conferir</th>${G ? "<th></th>" : ""}</tr></thead><tbody>
+    ${L.map(c => { const av = [c.cadastro_novo && "cadastro novo", c.pix_novo && "cadastrou o Pix hoje", c.outro_celular && "celular diferente do habitual", c.ja_estava && "o dia já estava lançado", c.na_folha == null && "não está na folha"].filter(Boolean);
+      return `<tr><td><b>${esc(nomeBonitoPessoa(c.nome))}</b><small class="sub2">${esc(c.funcao || "")}</small></td><td>${c.hora}<small class="sub2">a ${c.dist} m</small></td><td class="n">${c.na_folha == null ? "—" : G && !c.confirmado ? `<div class="ck-conf"><input inputmode="decimal" data-ckval="${c.id}" aria-label="Diária de ${esc(c.nome)}" value="${nfmt(+c.na_folha, Number.isInteger(+c.na_folha) ? 0 : 2)}"><button class="btn peq" data-ckok="${c.id}">Confirmar</button></div>` : `<b>${brlI(+c.na_folha)}</b><small class="sub2">${c.confirmado ? "confirmada ✓" : "a confirmar"}</small>`}</td>
+      <td>${c.emergencia_tel ? `${esc(c.emergencia_nome || "")}<small class="sub2"><a href="tel:${esc(c.emergencia_tel)}">${esc(tel(c.emergencia_tel))}</a></small>` : "—"}</td>
+      <td>${av.map(a => `<span class="tag ${a === "não está na folha" ? "ruim" : "ok"}">${a}</span>`).join(" ")}${c.pix_trocar ? (G ? `<div class="ck-troca">Pediu para trocar o Pix para <b>${esc(fmtPix({ pix_tipo: c.pix_sugerido.tipo, pix_chave: c.pix_sugerido.chave }))}</b>${c.pix_sugerido.nome ? ` (titular: ${esc(c.pix_sugerido.nome)})` : ""}<br><button class="btn peq" data-ckpix="${c.id}:1">Trocar</button> <button class="btn sec peq" data-ckpix="${c.id}:0">Manter o atual</button></div>` : ` <span class="tag ok">pediu troca de Pix</span>`) : ""}${!av.length && !c.pix_trocar ? `<span class="mute">—</span>` : ""}</td>
+      ${G ? `<td><button class="x" data-ckdel="${c.id}" data-n="${esc(nomeBonitoPessoa(c.nome))}" title="Desfazer check-in">×</button></td>` : ""}</tr>`; }).join("") || `<tr><td colspan="6" class="vazio"><span class="vazio-txt">Nenhum check-in neste dia.</span></td></tr>`}
+    </tbody></table></div><p class="dica">A noite vira às 6h da manhã. A diária vem do cadastro (ou R$ 150) e fica “a confirmar” até a gerência conferir. Freela sem celular: lance o dia em Pagamentos da semana.</p></div>`;
+  const ir = d => { CK.dia = d; abrir("checkins"); };
+  $("#ck-ant").onclick = () => ir(addDias(CK.dia, -1)); $("#ck-prox").onclick = () => ir(addDias(CK.dia, 1));
+  if ($("#ck-hoje")) $("#ck-hoje").onclick = () => ir(hoje);
+  if ($("#ck-atual")) $("#ck-atual").onclick = () => ir(hoje);
+  if ($("#ck-epoc")) $("#ck-epoc").onclick = () => abrir("importar");
+  const valorDe = id => numBR($(`[data-ckval="${id}"]`).value);
+  document.querySelectorAll("[data-ckok]").forEach(b => b.onclick = () => { b.disabled = true; agir("checkin_confirmar", { p_id: +b.dataset.ckok, p_valor: valorDe(b.dataset.ckok) }); });
+  if ($("#ck-todas")) $("#ck-todas").onclick = async e => { e.target.disabled = true; const erros = [];
+    for (const c of aConf) { const { error } = await sb.rpc("checkin_confirmar", { p_id: c.id, p_valor: valorDe(c.id) }); if (error) erros.push(`${c.nome}: ${error.message}`); }
+    if (erros.length) alert("Não deu certo:\n" + erros.join("\n")); abrir("checkins"); };
+  $("#ck-copiar").onclick = e => copiar(LINK_CK, e.target);
+  $("#ck-imprimir").onclick = () => { const w = window.open("", "_blank"); if (!w) return alert("Libere as janelas pop-up para imprimir.");
+    w.document.write(`<title>Check-in Vezpa</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px;color:#000}svg{width:420px;max-width:90%}h1{font-size:44px;margin:0 0 8px}p{font-size:22px}</style><h1>Check-in freela</h1><p>Chegou? Aponte a câmera e confirme a presença.</p>${QR_CK}<p>www.vezpabar.com.br/#checkin</p>`); w.document.close(); setTimeout(() => w.print(), 300); };
+  const agir = async (nome, args) => { const { error } = await sb.rpc(nome, args); if (error) alert("Não deu certo: " + error.message); abrir("checkins"); };
+  document.querySelectorAll("[data-ckpix]").forEach(b => b.onclick = () => { const [id, s] = b.dataset.ckpix.split(":"); b.disabled = true; agir("checkin_pix", { p_id: +id, p_aceitar: s === "1" }); });
+  document.querySelectorAll("[data-ckdel]").forEach(b => b.onclick = () => { if (confirm(`Desfazer o check-in de ${b.dataset.n}? Se a diária entrou por ele, ela sai da folha.`)) agir("checkin_remover", { p_id: +b.dataset.ckdel }); });
+}
+
 async function iniciar() {
   if (location.hash === "#ponto") return telaPonto();
+  if (location.hash === "#checkin") return telaCheckin();
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return telaLogin();
   if (definindoSenha) return telaSenha();
@@ -602,6 +737,7 @@ const ICONE = {
   perfil: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   ranking: '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
   reconquista: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  checkins: '<circle cx="10" cy="8" r="3.5"/><path d="M3 20c.7-3.6 3.500-5.500 7-5.500 1.200 0 2.300.2 3.300.7"/><path d="M15 18l2.200 2.200L21.500 16"/>',
   ficha: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/>',
   usuarios: '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/>',
 };
@@ -613,6 +749,7 @@ const ABAS = [
   { id: "cruzamentos", nome: "Cruzamentos", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaCruzamentos },
   { id: "equipe", nome: "Equipe", grupo: "Análises", papeis: ["dona", "gerente"], fn: abaEquipe },
   { id: "contagem", nome: "Contagem", grupo: "Operação", papeis: ["dona", "gerente", "caixa"], fn: abaContagem },
+  { id: "checkins", nome: "Check-in freelas", grupo: "Operação", papeis: ["dona", "gerente", "caixa"], fn: abaCheckins },
   { id: "ficha", nome: "Ficha técnica", grupo: "Operação", papeis: ["dona", "gerente"], fn: abaFicha },
   { id: "pedido", nome: "Pedido sugerido", grupo: "Operação", papeis: ["dona", "gerente"], fn: abaPedido },
   { id: "pagamentos", nome: "Pagamentos da semana", grupo: "Financeiro", papeis: ["dona", "gerente", "caixa"], fn: abaPagamentos },
@@ -1444,6 +1581,7 @@ function editarPessoa(p, tipo, aoSalvar) {
     <label>Titular do Pix (se for de outra pessoa)</label><input name="pix_nome" value="${esc(p.pix_nome || "")}" placeholder="ex.: Silvia">
     <div class="linha-form"><div><label>Telefone</label><input name="telefone" value="${esc(p.telefone || "")}"></div>
       <div><label>Situação</label><select name="ativo"><option value="1" ${p.ativo !== false ? "selected" : ""}>Ativo</option><option value="0" ${p.ativo === false ? "selected" : ""}>Inativo</option></select></div></div>
+    ${!ehBanda && gestor() ? `<div class="linha-form"><div><label>Contato de emergência</label><input name="emergencia_nome" value="${esc(p.emergencia_nome || "")}"></div><div><label>Telefone do contato</label><input name="emergencia_tel" value="${esc(p.emergencia_tel || "")}"></div></div>` : ""}
     <label>Observação</label><input name="observacao" value="${esc(p.observacao || "")}" placeholder="ex.: depositar junto com…">
     ${!ehBanda && gestor() ? `<label>📌 Freela fixo até <small style="color:var(--mute)">(entra sozinho em cada semana, no topo; vazio = freela avulso)</small></label><input type="date" name="fixo_ate" value="${p.fixo_ate || ""}">` : ""}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn sec" type="button" id="pes-cancel">Cancelar</button><button class="btn" id="pes-ok">Salvar</button></div>
@@ -1488,6 +1626,7 @@ function editarPessoa(p, tipo, aoSalvar) {
     const reg = { tipo: p.tipo, nome: f.get("nome").trim(), funcao: f.get("funcao").trim() || null, valor_padrao: f.get("valor_padrao") ? numBR(f.get("valor_padrao")) : null,
       pix_tipo: chave ? tipoPix : null, pix_chave: chave || null, pix_nome: f.get("pix_nome").trim() || null, telefone: f.get("telefone").trim() || null,
       ativo: f.get("ativo") === "1", observacao: f.get("observacao").trim() || null };
+    if (f.has("emergencia_tel")) { reg.emergencia_nome = f.get("emergencia_nome").trim() || null; reg.emergencia_tel = f.get("emergencia_tel").replace(/\D/g, "") || null; }
     if (f.has("fixo_ate")) reg.fixo_ate = f.get("fixo_ate") || null;
     let data, error;
     if (!gestor()) {
@@ -1570,7 +1709,7 @@ async function abaPagamentos() {
     const igual = vs.every(v => v === vs[0]);
     return `${brlI(somaDias(l))}<small class="sub2">${igual ? `${n} × ${brlI(vs[0])}` : `${n} ${n === 1 ? "dia" : "dias"}`}</small>`; };
   const totFr = l => Object.values(l.dias_valores || {}).reduce((s, v) => s + +v, 0) + +(l.bonus || 0) + +(l.ajuste || 0);
-  fr.forEach(l => { l._total = totFr(l); });
+  fr.forEach(l => { l._total = totFr(l); l._base = { ...(l.dias_valores || {}) }; });
   const nDiarias = fr.reduce((s, l) => s + Object.keys(l.dias_valores || {}).length, 0);
   const servBruto = baseServ * SV.percentual / 100, servCasa = servBruto * SV.casa / 100, servEquipe = servBruto - servCasa;
   const cotas = nDiarias + (+SV.fixas || 0);
@@ -1740,8 +1879,10 @@ async function abaPagamentos() {
       <p class="dica">Toque no nome para criar ou trocar o PIN (4 números). Passe o PIN pessoalmente; ele não fica visível depois. 📱 = ponto já ligado ao celular da pessoa: cada um só bate no próprio aparelho, e um celular não serve para duas pessoas. Se alguém trocar de celular, toque no nome para liberar.</p>`;
   }
   if (W.sub === "pagar") {
+    const { data: ckAb } = await sb.from("checkins").select("pessoa_id,dia").eq("confirmado", false).gte("dia", ini).lte("dia", fim);
+    const aConf = l => (ckAb || []).filter(c => c.pessoa_id === l.pessoa_id && l.dias_valores?.[c.dia] != null).length;
     const itens = [
-      ...fr.filter(l => l.status !== "pago" && l._pagar > 0).map(l => ({ tab: "freelas", id: l.id, nome: l.nome, p: pesDe(l.pessoa_id, l.nome, "freela"), valor: l._pagar, oq: `diárias ${brl0(l._total - (+l.bonus || 0))}${+l.bonus ? " + bônus " + brl0(+l.bonus) : ""}` })),
+      ...fr.filter(l => l.status !== "pago" && l._pagar > 0).map(l => ({ tab: "freelas", id: l.id, nome: l.nome, p: pesDe(l.pessoa_id, l.nome, "freela"), valor: l._pagar, oq: `diárias ${brl0(l._total - (+l.bonus || 0))}${+l.bonus ? " + bônus " + brl0(+l.bonus) : ""}`, conf: aConf(l) })),
       ...bd.filter(b => b.status !== "pago").map(b => ({ tab: "pagamentos_bandas", id: b.id, nome: b.atracao, p: pesDe(b.pessoa_id, b.atracao, "banda"), valor: +b.valor, oq: `cachê ${DIAS[dow(b.data)]} ${br(b.data).slice(0, 5)} ${brl0(+b.valor)}` })),
     ];
     const grupos = {};
@@ -1750,7 +1891,7 @@ async function abaPagamentos() {
     const texto = gl.map(g => `${[...new Set(g.itens.map(i => i.nome))].join(" + ")} — ${brl(g.itens.reduce((s, i) => s + i.valor, 0))} — Pix ${g.p?.pix_chave ? fmtPix(g.p) + (g.p.pix_nome ? " (" + g.p.pix_nome + ")" : "") : "SEM PIX"}`).join("\n");
     corpo = gl.length ? `<div class="sub" style="margin-bottom:10px">${gl.length} Pix para fazer · quem usa a mesma chave aparece junto (ex.: “depositar junto”)</div>
       <table class="pag"><thead><tr><th>Para</th><th>Pix</th><th class="n">Valor</th><th></th></tr></thead><tbody>
-      ${gl.map((g, k) => `<tr><td><b>${[...new Set(g.itens.map(i => i.nome))].map(esc).join(" + ")}</b><small class="sub2">${g.itens.map(i => esc(i.oq)).join(" · ")}</small></td>
+      ${gl.map((g, k) => `<tr><td><b>${[...new Set(g.itens.map(i => i.nome))].map(esc).join(" + ")}</b><small class="sub2">${g.itens.map(i => esc(i.oq)).join(" · ")}</small>${g.itens.some(i => i.conf) ? ` <span class="tag ruim">${g.itens.reduce((s, i) => s + (i.conf || 0), 0)} diária(s) a confirmar em Check-in</span>` : ""}</td>
         <td>${g.p?.pix_chave ? `<div class="pix"><span>${esc(fmtPix(g.p))}</span>${g.p.pix_nome ? `<small>titular: ${esc(g.p.pix_nome)}</small>` : ""}</div>` : `<span class="tag ruim">sem Pix</span>`}</td>
         <td class="n"><b>${brl(g.itens.reduce((s, i) => s + i.valor, 0))}</b></td>
         <td style="white-space:nowrap">${g.p?.pix_chave ? `<button class="btn sec peq" data-copiar-pix="${esc(g.p.pix_chave)}">Copiar Pix</button> <button class="btn sec peq" data-alt-pix="${g.p.id}" title="Alterar Pix">✎</button> ` : g.p ? `<button class="btn sec peq" data-alt-pix="${g.p.id}">+ Pix</button> ` : ""}<button class="btn peq" data-pagar-grupo="${k}">Marcar pago</button></td></tr>`).join("")}
@@ -1804,7 +1945,11 @@ async function abaPagamentos() {
     clearTimeout(W.timers[id]);
     W.pendentes ??= {}; W.salvando ??= {};
     const gravar = () => { clearTimeout(W.timers[id]); delete W.pendentes[id];
-      const p = sb.from("freelas").update({ dias_valores: l.dias_valores, dias: Object.keys(l.dias_valores).length, ajuste: +l.ajuste || 0, ajuste_obs: l.ajuste_obs || null, bonus: +l.bonus || 0, valor: l._total }).eq("id", id).select("id")
+      // dias que entraram pelo check-in depois que esta tela abriu: junta antes de gravar
+      const p = sb.from("freelas").select("dias_valores").eq("id", id).maybeSingle().then(({ data: at }) => {
+        Object.entries(at?.dias_valores || {}).forEach(([d, v]) => { if (!(d in l._base) && !(d in l.dias_valores)) l.dias_valores[d] = v; });
+        l._base = { ...l.dias_valores }; l._total = totFr(l);
+        return sb.from("freelas").update({ dias_valores: l.dias_valores, dias: Object.keys(l.dias_valores).length, ajuste: +l.ajuste || 0, ajuste_obs: l.ajuste_obs || null, bonus: +l.bonus || 0, valor: l._total }).eq("id", id).select("id"); })
         .then(({ data, error }) => { if (error || !data?.length) { const tt = $(`[data-total="${id}"]`); if (tt) { tt.textContent = "⚠️ não salvou"; tt.title = error?.message || "sem permissão para esta semana"; } alertaSalvar(error?.message || "Não foi possível salvar esta linha (sem permissão para esta semana?)."); } })
         .finally(() => { if (W.salvando[id] === p) delete W.salvando[id]; });
       W.salvando[id] = p; };
@@ -1902,25 +2047,35 @@ async function abaPagamentos() {
     if ($("#reg-copiar-lista")) $("#reg-copiar-lista").onclick = e => copiar($("#reg-lista").textContent, e.target);
     $("#reg-folha").onclick = () => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
       const hojeK = iso(new Date()).slice(0, 7), [ay, am] = hojeK.split("-").map(Number), ant = am === 1 ? `${ay - 1}-12` : `${ay}-${String(am - 1).padStart(2, "0")}`;
+      const mesSeg = k => { const [a, m] = k.split("-").map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`; }, dia05 = k => mesSeg(k) + "-05";
+      const salarios = Object.values(W._pe).filter(r => r.tipo === "salário");
+      // depois que o mês anterior já foi lançado, abre direto no mês atual
+      const mesF = salarios.some(r => r.competencia.slice(0, 7) === ant) ? hojeK : ant;
+      const padrao = (p, t) => p.folha_padrao ? +(p.folha_padrao[t] || 0) : t === "salário" ? +(salarios.filter(r => r.pessoa_id === p.id).sort((a, b) => b.competencia.localeCompare(a.competencia))[0]?.valor || 0) : 0;
       const COLS = [["salário", "Salário"], ["13º", "13º / complemento"], ["serviço", "Serviço"], ["plano médico", "Plano médico (−)"]];
       d.innerHTML = `<h3>Lançar folha do mês</h3><form id="f-folha">
-        <label>Referente a (mês trabalhado)</label><input name="c" type="month" value="${ant}" required>
-        <p class="dica" style="margin-top:4px">Ex.: o salário pago em 05/12 é referente a novembro. Deixe em branco o que não tiver.</p>
+        <div class="linha-form"><div><label>Referente a (mês trabalhado)</label><input name="c" type="month" value="${mesF}" required></div><div><label>Dia do pagamento</label><input name="dp" type="date" value="${dia05(mesF)}" required></div></div>
+        <p class="dica" style="margin-top:4px">Os valores já vêm preenchidos com o padrão de cada pessoa (ou o último salário lançado). Confira com a folha do Onvio e apague o que não tiver.</p>
         <div class="rolagem"><table class="pag"><thead><tr><th>Pessoa</th>${COLS.map(([, n]) => `<th class="n">${n}</th>`).join("")}<th class="n">Pix</th></tr></thead><tbody>
-        ${regs.map(p => `<tr><td><b>${esc(p.nome)}</b></td>${COLS.map(([t]) => `<td><input class="dia" style="width:96px" inputmode="decimal" data-fp="${p.id}" data-ft="${t}" placeholder="0,00"></td>`).join("")}<td class="n" data-ftot="${p.id}">—</td></tr>`).join("")}
+        ${regs.map(p => `<tr><td><b>${esc(p.nome)}</b></td>${COLS.map(([t]) => `<td><input class="dia" style="width:96px" inputmode="decimal" data-fp="${p.id}" data-ft="${t}" placeholder="0,00" value="${padrao(p, t) ? nfmt(padrao(p, t), 2) : ""}"></td>`).join("")}<td class="n" data-ftot="${p.id}">—</td></tr>`).join("")}
         </tbody><tfoot><tr><td><b>Total</b></td><td colspan="${COLS.length}"></td><td class="n"><b id="f-tot">—</b></td></tr></tfoot></table></div>
         <label>Observação (vale para todos)</label><input name="o" placeholder="opcional">
+        <label class="ck-linha"><input type="checkbox" name="pad" checked> Guardar salário e plano médico como padrão para os próximos meses</label>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn sec" id="ff-c">Cancelar</button><button class="btn">Salvar folha</button></div></form>`;
       d.showModal(); $("#ff-c").onclick = () => d.close();
       const val = i => { const v = Math.abs(numBR(i.value || "0")) || 0; return /plano|vale/i.test(i.dataset.ft) ? -v : v; };
       const somar = () => { let g = 0; regs.forEach(p => { const t = [...d.querySelectorAll(`[data-fp="${p.id}"]`)].reduce((s, i) => s + val(i), 0); g += t; d.querySelector(`[data-ftot="${p.id}"]`).textContent = t ? brl(t) : "—"; }); $("#f-tot").textContent = g ? brl(g) : "—"; };
-      d.querySelectorAll("[data-fp]").forEach(i => i.oninput = somar);
-      $("#f-folha").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), c = f.get("c"), o = f.get("o").trim() || null;
+      d.querySelectorAll("[data-fp]").forEach(i => i.oninput = somar); somar();
+      $("#f-folha").c.onchange = e => { if (e.target.value) $("#f-folha").dp.value = dia05(e.target.value); };
+      $("#f-folha").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), c = f.get("c"), o = [`pagar dia ${br(f.get("dp")).slice(0, 5)}`, f.get("o").trim()].filter(Boolean).join(" · ");
         const linhas = [...d.querySelectorAll("[data-fp]")].filter(i => val(i)).map(i => ({ pessoa_id: +i.dataset.fp, tipo: i.dataset.ft, valor: val(i), competencia: c + "-01", observacao: o, status: "a pagar" }));
         if (!linhas.length) return alert("Preencha pelo menos um valor.");
         const ja = Object.values(W._pe).filter(r => r.competencia.slice(0, 7) === c && r.tipo === "salário" && linhas.some(l => l.tipo === "salário" && l.pessoa_id === r.pessoa_id));
         if (ja.length && !confirm(`Já existe salário referente a ${c.slice(5)}/${c.slice(0, 4)} para ${[...new Set(ja.map(r => P[r.pessoa_id]?.nome))].join(", ")}. Lançar de novo mesmo assim?`)) return;
-        const { error } = await sb.from("pagamentos_equipe").insert(linhas); if (error) return alertaSalvar(error.message); W.compReg = c; d.close(); recarregar(); }; };
+        const { error } = await sb.from("pagamentos_equipe").insert(linhas); if (error) return alertaSalvar(error.message);
+        if (f.get("pad")) for (const p of regs) { const v = t => Math.abs(numBR(d.querySelector(`[data-fp="${p.id}"][data-ft="${t}"]`).value || "0")) || 0;
+          const r = await sb.from("pessoas").update({ folha_padrao: { "salário": v("salário"), "plano médico": v("plano médico") } }).eq("id", p.id); if (r.error) alert("A folha foi lançada, mas o padrão não foi guardado: " + r.error.message); }
+        W.compReg = c; d.close(); recarregar(); }; };
     const TIPOS_REG = ["salário", "13º", "serviço", "férias", "plano médico", "vale", "outro"];
     const dlgReg = r => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
       d.innerHTML = `<h3>${r ? "Corrigir lançamento" : "Lançar valor"}</h3><form id="f-reg">
