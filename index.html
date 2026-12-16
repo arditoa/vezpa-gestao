@@ -833,6 +833,7 @@ async function atualizarSelos() {
 }
 
 // ============ DADOS ============
+const todosPaginas = q => todos(q);
 async function todos(q) { // pagina além do limite de 1000 linhas
   let out = [], de = 0, passo = 1000;
   for (;;) {
@@ -1800,7 +1801,7 @@ async function abaPagamentos() {
     const hojeM = iso(new Date()).slice(0, 7);
     const mesAnt = k => { const [a, m] = k.split("-").map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`; };
     const { data: pe } = await sb.from("pagamentos_equipe").select("*").gte("competencia", addDias(hojeM + "-01", -400)).order("competencia");
-    const todos = pe || [];
+    const buscarTudo = todosPaginas, todos = pe || [];
     W._pe = Object.fromEntries(todos.map(r => [r.id, r]));
     const nomeMes = k => `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}`;
     const ordemTipo = t => ["salário", "13º", "serviço"].indexOf(t) + 1 || (/plano|vale|desconto/i.test(t) ? 9 : 5);
@@ -1844,8 +1845,27 @@ async function abaPagamentos() {
         <td>${r.status === "pago" ? `<span class="tag bom">pago${r.pago_em ? " " + br(r.pago_em).slice(0, 5) : ""}</span>` : `<span class="tag ok">a pagar</span>`}</td></tr>`).join("")).join("")}
       </tbody></table>` : `<div class="vazio">Nada lançado referente a ${nomeMes(W.compReg)}.</div>`}`;
 
+    // 3) SERVIÇO POR QUINZENA — dias 1 a 15: paga no dia 30; dia 16 ao fim do mês: paga no dia 15 seguinte.
+    // Valor = % da equipe (taxa menos a parte da casa) sobre o faturamento do Epoc, dividido pelas cotas de cada um.
+    const hojeD = diaOperacionalHoje(), ultDia = k => { const [a, m] = k.split("-").map(Number); return new Date(a, m, 0).getDate(); };
+    const mesPos = k => { const [a, m] = k.split("-").map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`; };
+    const quinz = []; for (let k = hojeD.slice(0, 7), i = 0; i < 3; i++, k = mesAnt(k)) {
+      quinz.push({ id: k + "-2", mes: k, n: 2, ini: k + "-16", fim: `${k}-${ultDia(k)}`, pagar: mesPos(k) + "-15" }, { id: k + "-1", mes: k, n: 1, ini: k + "-01", fim: k + "-15", pagar: `${k}-${Math.min(30, ultDia(k))}` }); }
+    const fechadas = quinz.filter(q => q.fim < hojeD);
+    const Qz = fechadas.find(q => q.id === W.quinz) || fechadas[0];
+    const [vq, { data: ultV }] = await Promise.all([buscarTudo(() => sb.from("vw_resumo_diario").select("dia,faturamento").gte("dia", Qz.ini).lte("dia", Qz.fim)), sb.from("vw_resumo_diario").select("dia").order("dia", { ascending: false }).limit(1).maybeSingle()]);
+    const fatQ = vq.reduce((s, r) => s + +r.faturamento, 0), pctQ = SV.percentual * (1 - SV.casa / 100), totQ = fatQ * pctQ / 100;
+    // o bar fecha seg e ter: vale como completa se a última venda importada é dos 2 últimos dias da quinzena ou depois
+    const completa = !!ultV && ultV.dia >= addDias(Qz.fim, -2);
+    const jaQ = todos.filter(r => r.tipo === "serviço" && r.competencia.slice(0, 7) === Qz.mes && /2ª/.test(r.observacao || "") === (Qz.n === 2));
+    W._qz = { ...Qz, fatQ, pctQ, totQ, completa };
+    const blocoServ = `<div class="passo" style="margin-top:22px">Serviço da quinzena <select id="qz-sel" aria-label="Quinzena" style="width:auto;margin-left:8px">${fechadas.map(q => `<option value="${q.id}" ${q.id === Qz.id ? "selected" : ""}>${br(q.ini).slice(0, 5)} a ${br(q.fim).slice(0, 5)} · paga em ${br(q.pagar).slice(0, 5)}</option>`).join("")}</select></div>
+      <div class="servico"><div><b>${brl0(fatQ)} de faturamento × ${nfmt(pctQ, pctQ % 1 ? 1 : 0)}%</b><small class="sub2">${completa ? `${vq.length} ${vq.length === 1 ? "noite" : "noites"} no Epoc` : `faltam vendas do Epoc nesta quinzena · última importada: ${ultV ? br(ultV.dia).slice(0, 5) : "nenhuma"}`}</small></div>
+      <div class="n"><b style="font-size:18px;color:var(--teal)">${completa ? brl0(totQ) : "aguardando"}</b><small class="sub2">para dividir na equipe registrada</small></div>
+      ${jaQ.length ? `<span class="tag bom">já lançado: ${brl0(jaQ.reduce((s, r) => s + +r.valor, 0))}</span>` : completa ? `<button class="btn peq" id="qz-lancar">Lançar serviço</button>` : `<button class="btn sec peq" id="qz-epoc">Importar do Epoc</button>`}</div>`;
+
     corpo = `<div class="add-banda-topo"><button class="btn peq" id="reg-folha">＋ Lançar folha do mês</button><button class="btn sec peq" id="reg-add">＋ Lançar um valor</button><button class="btn sec peq" id="reg-pes">＋ Pessoa registrada</button></div>
-      ${blocoPagar}${blocoHist}
+      ${blocoPagar}${blocoServ}${blocoHist}
       <p class="dica"><b>Como funciona:</b> o salário é pago no dia 05 do mês seguinte, então a folha de novembro é lançada como <b>“referente a novembro”</b> e paga em 05/12. Em cima ficam só os Pix em aberto; embaixo, o histórico de cada mês com o status de cada linha. Toque numa linha para corrigir ou apagar. Plano médico e vale entram como desconto.</p>`;
   }
   if (W.sub === "ponto" && !EQ) {
@@ -2045,13 +2065,36 @@ async function abaPagamentos() {
       if (!confirm(`Confirmar Pix de ${brl(t)} para ${P[b.dataset.pagaraberto]?.nome || "?"} como pago hoje?`)) return; b.disabled = true;
       const { error } = await sb.from("pagamentos_equipe").update({ status: "pago", pago_em: iso(new Date()) }).in("id", rs.map(r => r.id)); if (error) alertaSalvar(error.message); recarregar(); });
     if ($("#reg-copiar-lista")) $("#reg-copiar-lista").onclick = e => copiar($("#reg-lista").textContent, e.target);
+    $("#qz-sel").onchange = e => { W.quinz = e.target.value; recarregar(); };
+    if ($("#qz-epoc")) $("#qz-epoc").onclick = () => abrir("importar");
+    if ($("#qz-lancar")) $("#qz-lancar").onclick = () => { const d = $("#dlg"), q = W._qz;
+      const regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
+      // cota: a guardada no cadastro; na primeira vez, a proporção da última parcela paga (R$ 1.500 = 1,5 · R$ 1.000 = 1)
+      const ult = Object.values(W._pe).filter(r => r.tipo === "serviço").sort((a, b) => b.competencia.localeCompare(a.competencia) || b.id - a.id);
+      const cota = p => p.folha_padrao?.cota != null ? +p.folha_padrao.cota : +(ult.find(r => r.pessoa_id === p.id)?.valor || 0) / 1000;
+      d.innerHTML = `<h3>Serviço de ${br(q.ini).slice(0, 5)} a ${br(q.fim).slice(0, 5)}</h3><form id="f-qz"><p class="dica">${brl0(q.fatQ)} × ${nfmt(q.pctQ, q.pctQ % 1 ? 1 : 0)}% = <b>${brl(q.totQ)}</b>. Ajuste as cotas (quem saiu ou faltou) ou o valor final. Cota 0 = não recebe.</p>
+        <table class="pag"><thead><tr><th>Pessoa</th><th class="n">Cotas</th><th class="n">Valor</th></tr></thead><tbody>${regs.map(p => `<tr><td><b>${esc(p.nome)}</b></td><td><input class="dia" inputmode="decimal" data-qc="${p.id}" aria-label="Cotas de ${esc(p.nome)}" value="${nfmt(cota(p), 2)}"></td><td><input class="dia" style="width:100px" inputmode="decimal" data-qv="${p.id}" aria-label="Valor de ${esc(p.nome)}"></td></tr>`).join("")}</tbody>
+        <tfoot><tr><td><b>Total</b></td><td></td><td class="n"><b id="qz-tot"></b></td></tr></tfoot></table>
+        <label>Dia do pagamento</label><input type="date" name="dp" value="${q.pagar}" required>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn sec" id="qz-c">Cancelar</button><button class="btn">Lançar a pagar</button></div></form>`;
+      d.showModal(); $("#qz-c").onclick = () => d.close();
+      const C = [...d.querySelectorAll("[data-qc]")], V = [...d.querySelectorAll("[data-qv]")], n = i => Math.max(0, numBR(i.value || "0") || 0);
+      const tot = () => { $("#qz-tot").textContent = brl(V.reduce((s, i) => s + n(i), 0)); };
+      const dividir = () => { const t = C.reduce((s, i) => s + n(i), 0); C.forEach((i, k) => V[k].value = t && n(i) ? nfmt(q.totQ * n(i) / t, 2) : ""); tot(); };
+      C.forEach(i => i.oninput = dividir); V.forEach(i => i.oninput = tot); dividir();
+      $("#f-qz").onsubmit = async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; const dp = new FormData(e.target).get("dp");
+        const linhas = V.filter(n).map(i => ({ pessoa_id: +i.dataset.qv, tipo: "serviço", valor: n(i), competencia: q.mes + "-01", status: "a pagar", observacao: `${q.n}ª quinzena do serviço · pagar dia ${br(dp).slice(0, 5)}` }));
+        if (!linhas.length) { if (b) b.disabled = false; return alert("Nenhum valor para lançar."); }
+        const { error } = await sb.from("pagamentos_equipe").insert(linhas); if (error) { if (b) b.disabled = false; return alert("Não salvou: " + error.message); }
+        for (const i of C) { const r = await sb.from("pessoas").update({ folha_padrao: { ...(P[i.dataset.qc].folha_padrao || {}), cota: n(i) } }).eq("id", i.dataset.qc); if (r.error) alert("O serviço foi lançado, mas a cota não foi guardada: " + r.error.message); }
+        W.compReg = q.mes; d.close(); recarregar(); }; };
     $("#reg-folha").onclick = () => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
       const hojeK = iso(new Date()).slice(0, 7), [ay, am] = hojeK.split("-").map(Number), ant = am === 1 ? `${ay - 1}-12` : `${ay}-${String(am - 1).padStart(2, "0")}`;
       const mesSeg = k => { const [a, m] = k.split("-").map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`; }, dia05 = k => mesSeg(k) + "-05";
       const salarios = Object.values(W._pe).filter(r => r.tipo === "salário");
       // depois que o mês anterior já foi lançado, abre direto no mês atual
       const mesF = salarios.some(r => r.competencia.slice(0, 7) === ant) ? hojeK : ant;
-      const padrao = (p, t) => p.folha_padrao ? +(p.folha_padrao[t] || 0) : t === "salário" ? +(salarios.filter(r => r.pessoa_id === p.id).sort((a, b) => b.competencia.localeCompare(a.competencia))[0]?.valor || 0) : 0;
+      const padrao = (p, t) => p.folha_padrao?.["salário"] != null ? +(p.folha_padrao[t] || 0) : t === "salário" ? +(salarios.filter(r => r.pessoa_id === p.id).sort((a, b) => b.competencia.localeCompare(a.competencia))[0]?.valor || 0) : 0;
       const COLS = [["salário", "Salário"], ["13º", "13º / complemento"], ["serviço", "Serviço"], ["plano médico", "Plano médico (−)"]];
       d.innerHTML = `<h3>Lançar folha do mês</h3><form id="f-folha">
         <div class="linha-form"><div><label>Referente a (mês trabalhado)</label><input name="c" type="month" value="${mesF}" required></div><div><label>Dia do pagamento</label><input name="dp" type="date" value="${dia05(mesF)}" required></div></div>
@@ -2074,7 +2117,7 @@ async function abaPagamentos() {
         if (ja.length && !confirm(`Já existe salário referente a ${c.slice(5)}/${c.slice(0, 4)} para ${[...new Set(ja.map(r => P[r.pessoa_id]?.nome))].join(", ")}. Lançar de novo mesmo assim?`)) return;
         const { error } = await sb.from("pagamentos_equipe").insert(linhas); if (error) return alertaSalvar(error.message);
         if (f.get("pad")) for (const p of regs) { const v = t => Math.abs(numBR(d.querySelector(`[data-fp="${p.id}"][data-ft="${t}"]`).value || "0")) || 0;
-          const r = await sb.from("pessoas").update({ folha_padrao: { "salário": v("salário"), "plano médico": v("plano médico") } }).eq("id", p.id); if (r.error) alert("A folha foi lançada, mas o padrão não foi guardado: " + r.error.message); }
+          const r = await sb.from("pessoas").update({ folha_padrao: { ...(p.folha_padrao || {}), "salário": v("salário"), "plano médico": v("plano médico") } }).eq("id", p.id); if (r.error) alert("A folha foi lançada, mas o padrão não foi guardado: " + r.error.message); }
         W.compReg = c; d.close(); recarregar(); }; };
     const TIPOS_REG = ["salário", "13º", "serviço", "férias", "plano médico", "vale", "outro"];
     const dlgReg = r => { const d = $("#dlg"), regs = pessoas.filter(p => p.tipo === "registrado" && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));

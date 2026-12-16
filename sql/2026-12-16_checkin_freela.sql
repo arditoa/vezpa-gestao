@@ -1,7 +1,7 @@
 -- Check-in do freela (link público #checkin): registra a presença e já lança a diária na folha da semana.
 alter table public.pessoas add column if not exists emergencia_nome text;
 alter table public.pessoas add column if not exists emergencia_tel text;
--- valores fixos da folha mensal ({"salário": 0, "plano médico": 0}); só a gerência lê a tabela pessoas
+-- valores fixos da folha mensal ({"salário": 0, "plano médico": 0, "cota": 1.5}); só a gerência lê a tabela pessoas
 alter table public.pessoas add column if not exists folha_padrao jsonb;
 
 create table if not exists public.checkins (
