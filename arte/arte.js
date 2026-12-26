@@ -68,6 +68,7 @@ function varal(y,w=1080,q=60){let o="",p="";for(let k=0;k<3;k++){const x=k*w/3,c
   return`<path d="${p}" fill="none" stroke="#1a100e" stroke-width="5"/>${o}`}
 const logo=(tom,x,y,w=302)=>`<image href="${IMG[tom]||BASE+"logo-"+tom+".png"}" x="${x}" y="${y}" width="${w}" height="${f1(w*207/754)}"/>`;
 const IMG={};
+const foto=(k,y,h=909)=>`<image href="${IMG[k]||BASE+k+".jpg"}" x="0" y="${y}" width="1080" height="${h}" preserveAspectRatio="xMidYMid slice"/>`;
 const RUA="RUA MATIAS AIRES, 67 · CONSOLAÇÃO";
 const rodape=(tom,cor,y=1238)=>txt(RUA,{x:64,y:y+22,w:600,z:29,f:A,cor,anc:"start",ls:2,max:1}).svg+logo(tom,714,y);
 const faixa=()=>`<rect y="1216" width="1080" height="134" fill="${K.bo}"/><rect y="1210" width="1080" height="6" fill="${K.am}"/>`+rodape("creme",K.cr,1242);
@@ -84,6 +85,12 @@ vitral:{n:"Vitral aceso",u:"Térreo e programação de dia. A luz passa pelo vid
 lustre:{n:"Lustre da noite",u:"Casarão, andar de cima. Bandas, DJ e festas.",c:{d:["Data","SÁBADO · 00/00"],t:["Título","Nome da festa"],s:["Apoio","Atração · horário"]},
  d(t,id){const b=txt(t.s,{y:1196,w:900,z:42,f:A,cor:K.cr,ls:2,max:2,cima:1}),a=txt(t.t,{y:1196-b.h-14,w:940,z:150,cor:K.cr,max:2,cima:1}),y=1196-b.h-14-a.h-30;
   return tijolo({noite:1,sem:11})+`<defs><radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="540" cy="440" r="700"><stop offset="0" stop-color="#ffc85e" stop-opacity=".62"/><stop offset=".45" stop-color="#e08a34" stop-opacity=".2"/><stop offset="1" stop-color="#120806" stop-opacity=".72"/></radialGradient><linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#160b09" stop-opacity="0"/><stop offset=".72" stop-color="#160b09" stop-opacity=".86"/><stop offset="1" stop-color="#160b09"/></linearGradient></defs><rect width="1080" height="1350" fill="url(#${id}g)"/>`+lustre({y:-40,s:1.06})+`<rect width="1080" height="1350" fill="url(#${id}b)"/>`+txt(t.d,{y,w:900,z:52,f:A,cor:K.am,ls:5,max:1,cima:1}).svg+a.svg+b.svg+rodape("creme",K.cr,1240)}},
+sacada:{n:"Sacada à noite",u:"Foto real da casa. Bandas, reabertura e festas.",c:{d:["Data","SÁBADO · 00/00"],t:["Título","Nome da noite"],s:["Apoio","Atração · horário"]},
+ d(t,id){const b=txt(t.s,{y:1190,w:900,z:44,f:A,cor:K.cr,ls:2,max:2,cima:1}),a=txt(t.t,{y:1190-b.h-14,w:940,z:136,cor:K.cr,max:2,cima:1}),y=1190-b.h-14-a.h-28;
+  return`<rect width="1080" height="1350" fill="#1c0b0b"/>`+foto("sacada",0)+`<defs><linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1350"><stop offset="0" stop-color="#1c0b0b" stop-opacity=".55"/><stop offset=".16" stop-color="#1c0b0b" stop-opacity="0"/><stop offset=".4" stop-color="#1c0b0b" stop-opacity="0"/><stop offset=".555" stop-color="#1c0b0b"/></linearGradient></defs><rect width="1080" height="1350" fill="url(#${id}b)"/>`+txt(t.d,{y,w:900,z:52,f:A,cor:K.am,ls:5,max:1,cima:1}).svg+a.svg+b.svg+rodape("creme",K.cr,1240)}},
+duo:{n:"Sacada em bordô",u:"Foto real em duas cores. Samba de tarde, avisos e carrossel.",c:{d:["Data","SÁBADO · 00/00"],t:["Título","Nome da tarde"],s:["Apoio","Atração · horário"]},
+ d(t,id){const a=txt(t.t,{y:150,w:940,z:170,cor:K.cr,max:2,lh:1}),y=Math.max(300,150+a.h-70),b=txt(t.s,{y:1126,w:900,z:48,f:A,cor:K.cr,ls:2,max:2});
+  return`<rect width="1080" height="1350" fill="${K.bo}"/>`+foto("sacada-duo",y)+`<defs><linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="0" y1="${y}" x2="0" y2="${y+909}"><stop offset="0" stop-color="${K.bo}"/><stop offset=".3" stop-color="${K.bo}" stop-opacity="0"/><stop offset=".6" stop-color="${K.bo}" stop-opacity="0"/><stop offset=".745" stop-color="${K.bo}"/><stop offset="1" stop-color="${K.bo}"/></linearGradient></defs><rect y="${y-1}" width="1080" height="912" fill="url(#${id}b)"/>`+los(98,98,20,20,K.am)+los(982,98,20,20,K.am)+txt(t.d,{y:74,w:780,z:52,f:A,cor:K.am,ls:5,max:1}).svg+a.svg+b.svg+`<rect x="64" y="1212" width="952" height="4" fill="${K.am}"/>`+rodape("creme",K.cr,1242)}},
 janela:{n:"Janela acesa",u:"Agenda da semana. Cada vidro aceso é uma noite.",c:{t:["Título","Agenda da semana"],l:["Uma noite por linha: dia | atração | hora (até 6)","QUA 00 | Atração | 19h\nQUI 00 | Atração | 19h\nSEX 00 | Atração | 20h\nSÁB 00 | Atração | 20h\nDOM 00 | Atração | 17h"]},
  d(t,id){const L=linhas(t.l).slice(0,6),n=L.length>4?3:2,W=396,G=16,X=136,Y=296,H=(1150-Y-G*(n-1))/n;let o="";
   for(let i=0;i<n*2;i++){const x=X+(i%2)*(W+G),y=Y+(i>>1)*(H+G),l=L[i];
@@ -116,7 +123,7 @@ const dado=async u=>{const b=await(await fetch(u)).blob();return new Promise(r=>
 let est;
 const fontes=(async()=>{const a=[[T,"titulo.woff2"],[A,"apoio.woff2"]].map(([f,u])=>new FontFace(f,`url(${BASE}${u})`));await Promise.all(a.map(f=>f.load().then(x=>document.fonts.add(x))))})();
 /* arquivo fechado: letras e logo vão dentro */
-async function pronto(k,t){await fontes;est??=(async()=>{IMG.creme=await dado(BASE+"logo-creme.png");IMG.bordo=await dado(BASE+"logo-bordo.png");
+async function pronto(k,t){await fontes;est??=(async()=>{IMG.creme=await dado(BASE+"logo-creme.png");IMG.bordo=await dado(BASE+"logo-bordo.png");for(const f of["sacada","sacada-duo"])IMG[f]=await dado(BASE+f+".jpg");
   return`<style>@font-face{font-family:${T};src:url(${(await dado(BASE+"titulo.woff2"))})}@font-face{font-family:${A};src:url(${(await dado(BASE+"apoio.woff2"))})}</style>`})();
   return svg(k,t,0,await est).replace("<svg ",'<svg width="1080" height="1350" ')}
 const salva=(b,nome)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)};
