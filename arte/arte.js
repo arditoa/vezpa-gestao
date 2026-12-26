@@ -97,6 +97,15 @@ desnoite:{n:"Sacada desenhada, noite",u:"A sacada da casa em desenho. Festas e r
 desdia:{n:"Sacada desenhada, dia",u:"A mesma sacada no fim de tarde. Samba e programação de dia.",c:{d:["Data","SÁBADO · 00/00"],t:["Título","Nome da tarde"],s:["Apoio","Atração · horário"]},
  d(t,id){const a=txt(t.t,{y:122,w:900,z:148,cor:K.bo,max:2,lh:1}),b=txt(t.s,{y:122+a.h+14,w:900,z:44,f:A,cor:K.ve,ls:2,max:1});
   return`<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3A98F"/><stop offset="1" stop-color="#F8D9A4"/></linearGradient></defs><rect width="1080" height="620" fill="url(#${id}s)"/>`+casa(516,id,0)+txt(t.d,{y:52,w:800,z:50,f:A,cor:K.bo,ls:5,max:1}).svg+a.svg+b.svg+faixa()}},
+stnoite:{n:"Story da sacada, noite",u:"Formato story. Festas e lembrete do dia.",h:1920,c:{d:["Data","SÁBADO · 00/00"],t:["Título","Nome da noite"],s:["Apoio","Atração · horário"]},
+ d(t,id){const m=y=>{const d=txt(t.d,{y,w:860,z:56,f:A,cor:K.am,ls:5,max:1}),a=txt(t.t,{y:y+d.h+16,w:920,z:158,cor:K.cr,max:2,lh:1}),b=txt(t.s,{y:y+d.h+a.h+36,w:900,z:52,f:A,cor:K.cr,ls:2,max:1});return{v:d.svg+a.svg+b.svg,h:d.h+a.h+(t.s?36+b.h:16)}},g=m(0);
+  return`<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#210d14"/><stop offset=".6" stop-color="#5a1a26"/><stop offset="1" stop-color="#b5603a"/></linearGradient></defs><rect width="1080" height="860" fill="url(#${id}s)"/><circle cx="70" cy="80" r="3" fill="#ffe9bd" opacity=".8"/><circle cx="190" cy="170" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="330" cy="60" r="2" fill="#ffe9bd" opacity=".8"/><circle cx="540" cy="130" r="3" fill="#ffe9bd" opacity=".8"/><circle cx="760" cy="70" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="930" cy="190" r="3" fill="#ffe9bd" opacity=".8"/><circle cx="1010" cy="90" r="2" fill="#ffe9bd" opacity=".8"/><circle cx="50" cy="430" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="1030" cy="520" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="90" cy="640" r="2" fill="#ffe9bd" opacity=".8"/><circle cx="990" cy="330" r="2" fill="#ffe9bd" opacity=".8"/>`+casa(746,id,1,1920)+m(262+Math.max(0,(728-262-g.h)/2)).v}},
+stdia:{n:"Story da sacada, dia",u:"Formato story. Samba e programação de dia.",h:1920,c:{d:["Data","SÁBADO · 00/00"],t:["Título","Nome da tarde"],s:["Apoio","Atração · horário"]},
+ d(t,id){const m=y=>{const d=txt(t.d,{y,w:860,z:56,f:A,cor:K.bo,ls:5,max:1}),a=txt(t.t,{y:y+d.h+16,w:920,z:158,cor:K.bo,max:2,lh:1}),b=txt(t.s,{y:y+d.h+a.h+36,w:900,z:52,f:A,cor:K.ve,ls:2,max:1});return{v:d.svg+a.svg+b.svg,h:d.h+a.h+(t.s?36+b.h:16)}},g=m(0);
+  return`<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3A98F"/><stop offset="1" stop-color="#F8D9A4"/></linearGradient></defs><rect width="1080" height="860" fill="url(#${id}s)"/>`+casa(746,id,0,1920)+m(262+Math.max(0,(728-262-g.h)/2)).v}},
+capa:{n:"Capa de reel",u:"Título curto. Continua inteiro no recorte do perfil.",h:1920,c:{d:["Linha de cima","ASSUNTO DO REEL"],t:["Título curto","Título do reel"]},
+ d(t,id){const m=y=>{const d=txt(t.d,{y,w:860,z:56,f:A,cor:K.am,ls:5,max:1}),a=txt(t.t,{y:y+d.h+16,w:920,z:176,cor:K.cr,max:2,lh:1}),b=txt(t.s,{y:y+d.h+a.h+36,w:900,z:52,f:A,cor:K.cr,ls:2,max:1});return{v:d.svg+a.svg+b.svg,h:d.h+a.h+(t.s?36+b.h:16)}},g=m(0);
+  return`<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#210d14"/><stop offset=".6" stop-color="#5a1a26"/><stop offset="1" stop-color="#b5603a"/></linearGradient></defs><rect width="1080" height="860" fill="url(#${id}s)"/><circle cx="70" cy="80" r="3" fill="#ffe9bd" opacity=".8"/><circle cx="190" cy="170" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="330" cy="60" r="2" fill="#ffe9bd" opacity=".8"/><circle cx="540" cy="130" r="3" fill="#ffe9bd" opacity=".8"/><circle cx="760" cy="70" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="930" cy="190" r="3" fill="#ffe9bd" opacity=".8"/><circle cx="1010" cy="90" r="2" fill="#ffe9bd" opacity=".8"/><circle cx="50" cy="430" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="1030" cy="520" r="2.5" fill="#ffe9bd" opacity=".8"/><circle cx="90" cy="640" r="2" fill="#ffe9bd" opacity=".8"/><circle cx="990" cy="330" r="2" fill="#ffe9bd" opacity=".8"/>`+casa(746,id,1,1920)+m(270+Math.max(0,(712-270-g.h)/2)).v}},
 janela:{n:"Janela acesa",u:"Agenda da semana. Cada vidro aceso é uma noite.",c:{t:["Título","Agenda da semana"],l:["Uma noite por linha: dia | atração | hora (até 6)","QUA 00 | Atração | 19h\nQUI 00 | Atração | 19h\nSEX 00 | Atração | 20h\nSÁB 00 | Atração | 20h\nDOM 00 | Atração | 17h"]},
  d(t,id){const L=linhas(t.l).slice(0,6),n=L.length>4?3:2,W=396,G=16,X=136,Y=296,H=(1150-Y-G*(n-1))/n;let o="";
   for(let i=0;i<n*2;i++){const x=X+(i%2)*(W+G),y=Y+(i>>1)*(H+G),l=L[i];
@@ -136,7 +145,7 @@ function veneziana(x,y,w,h,luz){let o=`<rect x="${x-12}" y="${y-12}" width="${w+
   return o+`<rect x="${x-22}" y="${y-30}" width="${w+44}" height="20" fill="#e8d6bb"/><rect x="${x-22}" y="${y-12}" width="${w+44}" height="5" fill="#8a4a30"/>`}
 function globo(x,y,noite){return(noite?`<circle cx="${x}" cy="${y}" r="78" fill="#ffc85e" opacity=".16"/><circle cx="${x}" cy="${y}" r="50" fill="#ffc85e" opacity=".24"/>`:"")+`<path d="M${x-30} ${y+26}V${y-34}q0 -26 30 -26v22" fill="none" stroke="#241512" stroke-width="7"/><path d="M${x-13} ${y-26}h26l-5 -13h-16z" fill="#241512"/><circle cx="${x}" cy="${y}" r="27" fill="${noite?"#ffdc7c":"#fbf1d4"}"/><circle cx="${x-8}" cy="${y-9}" r="7" fill="#fff" opacity=".85"/>`}
 /* casa: beiral, tijolo, vão aceso com lustres, grade e térreo; y = topo do beiral */
-function casa(y,id,noite){const B=y+66,G=y+330,L=G+206,F=1212;let o="",t="";
+function casa(y,id,noite,F=1212){const B=y+66,G=y+330,L=G+206;let o="",t="";
   for(let i=0;i<31;i++)t+=`<path d="M${i*36-8} ${y+44}v-38q18 -14 36 0v38q-18 16 -36 0z" fill="${noite?(i%2?"#5b2d20":"#693526"):(i%2?"#a9573a":"#b96546")}" stroke="${noite?"#331611":"#7e3c27"}" stroke-width="3"/>`;
   o+=`<clipPath id="${id}w"><rect y="${B-20}" width="1080" height="${F-B+20}"/></clipPath><g clip-path="url(#${id}w)"><g transform="translate(0 ${B-20})">${tijolo({h:F-B+20,bw:104,bh:33,j:6,noite,sem:13})}</g>`;
   o+=`<defs><linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${noite?"#7a3417":"#8a5530"}"/><stop offset="1" stop-color="${noite?"#f0a548":"#d99a55"}"/></linearGradient><radialGradient id="${id}h"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient></defs>`;
@@ -146,18 +155,28 @@ function casa(y,id,noite){const B=y+66,G=y+330,L=G+206,F=1212;let o="",t="";
   o+=veneziana(74,B+58,158,262,noite)+veneziana(848,B+58,158,262,noite);
   o+=`<rect y="${B-20}" width="1080" height="34" fill="#000" opacity=".28"/></g>`;
   o+=`<path d="M-10 ${y+40}h1100v26h-1100z" fill="${noite?"#2a1512":"#6b3a28"}"/>`+t;
-  // térreo
+  
   const T=L+44;o+=`<rect y="${T}" width="1080" height="30" fill="#000" opacity=".3"/>`;
+  if(F>1300){const Y=T+70,V=Y+176,f=F-96;let p="";
+   o+=`<rect y="${f}" width="1080" height="96" fill="${noite?"#3a2a24":"#b9a48c"}"/><rect y="${f}" width="1080" height="9" fill="${noite?"#6a5144":"#e2d2bb"}"/><path d="M180 ${f+9}l-60 87M420 ${f+9}l-20 87M660 ${f+9}l20 87M900 ${f+9}l60 87" stroke="#000" stroke-opacity=".18" stroke-width="4"/>`;
+   o+=`<path d="M362 ${f}V${Y+34}q178 -78 356 0V${f}z" fill="#17301f"/><clipPath id="${id}a"><path d="M382 ${V}V${Y+48}q158 -66 316 0V${V}z"/></clipPath><g clip-path="url(#${id}a)"><g transform="translate(382 ${Y})">${vitral(316,190,id+"t",{a:53,b:58,cy:106})}</g></g><path d="M382 ${V}V${Y+48}q158 -66 316 0V${V}z" fill="none" stroke="${K.am}" stroke-width="5"/>`;
+   for(const q of[0,1]){const x=q?544:382;p+=`<rect x="${x}" y="${V+14}" width="154" height="${f-V-14}" fill="${K.ve}"/><rect x="${x+20}" y="${V+34}" width="114" height="150" fill="${noite?"#ffd07a":"#dfeadb"}"/><path d="M${x+77} ${V+34}v150M${x+20} ${V+109}h114" stroke="#17301f" stroke-width="7"/><rect x="${x+20}" y="${V+206}" width="114" height="${Math.max(40,f-V-228)}" fill="#255438" stroke="#17301f" stroke-width="5"/><rect x="${x+32}" y="${V+218}" width="90" height="${Math.max(20,f-V-252)}" fill="none" stroke="#4a8f63" stroke-width="4"/>`}
+   o+=p+`<circle cx="526" cy="${V+196}" r="8" fill="${K.am}"/><circle cx="554" cy="${V+196}" r="8" fill="${K.am}"/><rect x="340" y="${f-10}" width="400" height="18" fill="#e8d6bb"/>`;
+   const pl=(x,l)=>`<rect x="${x+6}" y="${T+46}" width="${l}" height="122" rx="6" fill="#000" opacity=".3"/><rect x="${x}" y="${T+38}" width="${l}" height="122" rx="6" fill="${K.bo}"/><rect x="${x+8}" y="${T+46}" width="${l-16}" height="106" rx="3" fill="none" stroke="${K.am}" stroke-width="3"/>`;
+   o+=globo(300,V+40,noite)+globo(780,V+40,noite)+pl(738,322)+logo("creme",757,T+64,284)+pl(20,322)+txt("RUA MATIAS AIRES, 67",{x:181,y:T+58,w:290,z:34,f:A,cor:K.cr,ls:1,max:1}).svg+txt("CONSOLAÇÃO",{x:181,y:T+104,w:290,z:30,f:A,cor:K.am,ls:3,max:1}).svg;
+  }else{
   o+=`<path d="M400 ${F}V${T+62}q140 -52 280 0V${F}z" fill="#17301f"/><clipPath id="${id}a"><path d="M416 ${F}V${T+72}q124 -44 248 0V${F}z"/></clipPath><g clip-path="url(#${id}a)"><g transform="translate(416 ${T+30})">${vitral(248,140,id+"t",{a:42,b:46,cy:82})}</g></g>`;
   o+=globo(300,T+72,noite)+globo(780,T+72,noite);
-  // laje e grade
+  }
+  
   o+=`<rect y="${L}" width="1080" height="16" fill="#f3e4c9"/><rect y="${L+16}" width="1080" height="28" fill="${noite?"#b79a78":"#dcc4a0"}"/><rect y="${L+40}" width="1080" height="5" fill="#5d3324"/>`;
   o+=`<g opacity=".35" transform="translate(7 9)">${grade(-54,1134,G,200,"#1a0c0a","#1a0c0a")}</g>`+grade(-54,1134,G,200,noite?"#e9ad47":"#d9932f",noite?"#ffe0a0":"#f6cf83");
   return o+varal(B-6,1080,46)}
 const E={sacada:["Grade da sacada",'0 0 1080 240',()=>grade(20,1060,26,200,"#d9932f","#f6cf83")],lustre:["Lustre",'-20 -10 760 860',()=>lustre({cx:360,fio:120})],vitral:["Vitral",'0 0 900 900',id=>vitral(900,900,id,{a:150,b:150})],losango:["Losango",'0 0 460 600',()=>losango(230,300,214,286,0)],taca:["Losango com taça",'0 0 460 600',()=>losango(230,300,214,286,1)],tijolo:["Parede de tijolo",'0 0 1080 1350',()=>tijolo()],noite:["Tijolo à noite",'0 0 1080 1350',()=>tijolo({noite:1,sem:11})],azulejo:["Azulejo",'0 0 1080 1350',()=>azulejo()],varal:["Varal de luz",'0 0 1080 200',()=>varal(20)]};
 let n=0;
 const padrao=k=>Object.fromEntries(Object.entries(M[k].c).map(([a,b])=>[a,b[1]]));
-const svg=(k,t,ver=1,est="")=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" role="img" aria-label="${esc(M[k].n)}"><defs><clipPath id="q${++n}"><path d="M0 0H1080V1350H0z"/></clipPath></defs>${est}<g clip-path="url(#q${n})">${M[k].d({...padrao(k),...t},"v"+n,ver)}</g></svg>`;
+const alt=k=>M[k].h||1350;
+const svg=(k,t,ver=1,est="")=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${alt(k)}" role="img" aria-label="${esc(M[k].n)}"><defs><clipPath id="q${++n}"><path d="M0 0H1080V${alt(k)}H0z"/></clipPath></defs>${est}<g clip-path="url(#q${n})">${M[k].d({...padrao(k),...t},"v"+n,ver)}</g></svg>`;
 const elem=k=>{const[,vb,f]=E[k],[,,w,h]=vb.split(" ");return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${w}" height="${h}">${f("e"+ ++n)}</svg>`};
 const dado=async u=>{const b=await(await fetch(u)).blob();return new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result);f.readAsDataURL(b)})};
 let est;
@@ -165,9 +184,9 @@ const fontes=(async()=>{const a=[[T,"titulo.woff2"],[A,"apoio.woff2"]].map(([f,u
 /* arquivo fechado: letras e logo vão dentro */
 async function pronto(k,t){await fontes;est??=(async()=>{IMG.creme=await dado(BASE+"logo-creme.png");IMG.bordo=await dado(BASE+"logo-bordo.png");for(const f of["sacada","sacada-duo"])IMG[f]=await dado(BASE+f+".jpg");
   return`<style>@font-face{font-family:${T};src:url(${(await dado(BASE+"titulo.woff2"))})}@font-face{font-family:${A};src:url(${(await dado(BASE+"apoio.woff2"))})}</style>`})();
-  return svg(k,t,0,await est).replace("<svg ",'<svg width="1080" height="1350" ')}
+  return svg(k,t,0,await est).replace("<svg ",`<svg width="1080" height="${alt(k)}" `)}
 const salva=(b,nome)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)};
-async function png(k,t){const s=await pronto(k,t),i=new Image;i.src=URL.createObjectURL(new Blob([s],{type:"image/svg+xml"}));await i.decode();await new Promise(r=>setTimeout(r,250));const c=document.createElement("canvas");c.width=1080;c.height=1350;c.getContext("2d").drawImage(i,0,0,1080,1350);return new Promise(r=>c.toBlob(r,"image/png"))}
+async function png(k,t){const s=await pronto(k,t),i=new Image;i.src=URL.createObjectURL(new Blob([s],{type:"image/svg+xml"}));await i.decode();await new Promise(r=>setTimeout(r,250));const c=document.createElement("canvas");c.width=1080;c.height=alt(k);c.getContext("2d").drawImage(i,0,0,1080,alt(k));return new Promise(r=>c.toBlob(r,"image/png"))}
 window.VezpaArte={M,E,svg,elem,padrao,fontes,png,pronto,
  baixaPng:async(k,t)=>salva(await png(k,t),`vezpa-${k}.png`),
  baixaElem:k=>salva(new Blob([elem(k)],{type:"image/svg+xml"}),`vezpa-${k}.svg`)};
