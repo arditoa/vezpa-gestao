@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Adesões ao ofício do TPU</title><link rel="icon" href="/logo.jpg">
+<meta name="robots" content="noindex"><title>Assinaturas da petição do TPU</title><link rel="icon" href="/logo.jpg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0 auto;max-width:1000px;padding:24px 18px;font:16px/1.5 system-ui,sans-serif;color:#2a2022;background:#fff}
 h1{font:400 32px/1.1 Georgia,serif;color:#6a1b24;margin:0 0 6px}button,.bt{font:600 16px system-ui;padding:12px 16px;margin:0 8px 8px 0;border:0;border-radius:8px;background:#6a1b24;color:#fff;text-decoration:none;display:inline-block;cursor:pointer}
 .r{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px}th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid #ddd;vertical-align:top}td:nth-child(3){white-space:nowrap}
 @media print{#ac{display:none}body{padding:0;max-width:none}table{font-size:11pt}tr{break-inside:avoid}}</style></head><body>
-<h1>Lista de adesões</h1><p id="s">Carregando…</p>
+<h1>Lista de assinaturas</h1><p id="s">Carregando…</p>
 <div id="ac" hidden><button id="pr">Imprimir ou salvar em PDF</button><button id="csv">Baixar planilha</button></div>
 <a class="bt" id="en" href="/" hidden>Entrar no painel</a>
 <div class="r"><table id="t" hidden><thead><tr><th>Nº</th><th>Estabelecimento</th><th>CNPJ</th><th>Endereço</th><th>Responsável</th></tr></thead><tbody></tbody></table></div>
@@ -17,10 +17,10 @@ const f=c=>c.replace(/^(..)(...)(...)(....)(..)$/,'$1.$2.$3/$4-$5');
  if(!session){$('s').textContent='Entre no painel do Vezpa neste navegador e depois volte a esta página.';$('en').hidden=false;return}
  const{data:papel}=await sb.rpc('meu_papel');if(!['dona','gerente'].includes(papel)){$('s').textContent='Só a gestão do Vezpa vê esta lista.';return}
  let d=[];for(let i=0;;i+=1000){const{data,error}=await sb.from('adesoes_tpu').select('bar,cnpj,endereco,responsavel').order('id').range(i,i+999);if(error)throw error;d=d.concat(data);if(data.length<1000)break}
- $('s').textContent=d.length===1?'1 estabelecimento aderiu ao ofício.':d.length?d.length+' estabelecimentos aderiram ao ofício.':'Nenhuma adesão ainda.';if(!d.length)return;
+ $('s').textContent=d.length===1?'1 estabelecimento assinou.':d.length?d.length+' estabelecimentos assinaram.':'Nenhuma assinatura ainda.';if(!d.length)return;
  const R=d.map((x,i)=>[i+1,x.bar,f(x.cnpj),x.endereco,x.responsavel]);
  R.forEach(r=>{const tr=$('t').tBodies[0].insertRow();r.forEach(c=>tr.insertCell().textContent=c)});$('t').hidden=$('ac').hidden=false;
  $('pr').onclick=()=>print();
- $('csv').onclick=()=>{const q=v=>{v=String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Nº','Estabelecimento','CNPJ','Endereço','Responsável'],...R].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'}));a.download='adesoes-tpu-2027.csv';a.click()};
+ $('csv').onclick=()=>{const q=v=>{v=String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Nº','Estabelecimento','CNPJ','Endereço','Responsável'],...R].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'}));a.download='assinaturas-tpu-2027.csv';a.click()};
 }catch{$('s').textContent='Não foi possível abrir a lista. Recarregue a página.'}})();
 }</script></body></html>

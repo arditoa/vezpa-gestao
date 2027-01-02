@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mesas na calçada: adesão ao ofício</title>
+<title>Mesas na calçada: assine a petição</title>
 <meta name="description" content="Bares e restaurantes de São Paulo pedem a prorrogação da dispensa do TPU para 2027. Leva 1 minuto.">
-<meta property="og:title" content="Mesas na calçada 2027: assine o ofício">
-<meta property="og:description" content="Bares e restaurantes pedem à Prefeitura a prorrogação da dispensa do TPU. Leva 1 minuto, sem conta.">
+<meta property="og:title" content="Mesas na calçada 2027: assine a petição">
+<meta property="og:description" content="Bares e restaurantes pedem à Prefeitura a prorrogação da dispensa do TPU. Só precisa do CNPJ.">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://www.vezpabar.com.br/peticao/">
 <meta property="og:image" content="https://www.vezpabar.com.br/logo.jpg">
@@ -25,31 +25,27 @@ input[type=text]{width:100%;font:inherit;padding:13px 14px;border:1.5px solid va
 input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #2f5d4a;outline-offset:2px}
 input[aria-invalid=true]{border-color:#b3261e}
 .e{color:#b3261e;font-size:15px;margin:6px 0 0}.e:empty{display:none}
-.c{display:flex;gap:12px;font-weight:400;font-size:16px;line-height:1.45;align-items:flex-start}
-.c input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--b)}
 button,.bt{display:block;width:100%;margin-top:22px;padding:15px;border:0;border-radius:8px;background:var(--b);color:#fff;font:600 18px/1.3 Inter,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
 button:disabled{opacity:.6}small{display:block;color:var(--m);font-size:14px;margin-top:16px}
-.v{background:#f4e9e6;border-radius:10px;padding:16px 18px;margin:18px 0}.v b{display:block;font:400 38px/1.1 "DM Serif Display",Georgia,serif;color:var(--b);margin-bottom:4px}
+#st{margin:12px 0 0;color:var(--m)}#soc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#soc button{width:auto;margin:0;padding:11px 14px;font-size:15px;background:#f4e9e6;color:var(--b)}
 .mel{position:absolute;left:-9999px}
 </style></head><body>
 <div class="toldo" aria-hidden="true"></div>
 <main>
-<h1>Mesas na calçada: peça a dispensa do TPU em 2027</h1>
-<p>A dispensa do pagamento para mesas e cadeiras na calçada foi prorrogada até 2026 (Decreto 64.885/2025). Para 2027, a cobrança voltou.</p>
-<p class="v"><b>R$ 12.109,50</b>é a cobrança do Vezpa: 8 mesas e 32 cadeiras, com vencimento em 31/03/2027.</p>
-<p>Bares e restaurantes estão assinando juntos um ofício à Prefeitura de São Paulo, com cópia para a Abrasel SP, pedindo:</p>
-<ul><li>a prorrogação da dispensa para 2027 ou, se não for possível, redução e parcelamento com regra de transição;</li><li>a suspensão das cobranças e dos prazos enquanto o pedido é analisado;</li><li>uma reunião com os estabelecimentos.</li></ul>
+<h1>Mesas na calçada sem cobrança em 2027</h1>
+<p>A dispensa do TPU acabou em 2026 e a cobrança voltou. Só no Vezpa são R$&nbsp;12.109,50, por 8 mesas e 32 cadeiras.</p>
+<p>Assine o pedido à Prefeitura de São Paulo, com cópia para a Abrasel SP: prorrogar a dispensa (ou reduzir e parcelar), suspender a cobrança durante a análise e receber os bares em reunião.</p>
 <form id="f" novalidate>
-<h2>Adesão do seu estabelecimento</h2>
-<p>Preencha até quarta, 06/01. Leva 1 minuto.</p>
-<label for="bar">Nome do bar ou restaurante</label><input type="text" id="bar" maxlength="120" autocomplete="organization" aria-describedby="e-bar"><p class="e" id="e-bar"></p>
-<label for="cnpj">CNPJ</label><input type="text" id="cnpj" maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="00.000.000/0000-00" aria-describedby="e-cnpj"><p class="e" id="e-cnpj"></p>
-<label for="endereco">Endereço, com número e bairro</label><input type="text" id="endereco" maxlength="240" autocomplete="street-address" aria-describedby="e-endereco"><p class="e" id="e-endereco"></p>
-<label for="responsavel">Nome completo do responsável</label><input type="text" id="responsavel" maxlength="120" autocomplete="name" aria-describedby="e-responsavel"><p class="e" id="e-responsavel"></p>
+<label for="cnpj" style="margin-top:0">CNPJ do bar ou restaurante</label><input type="text" id="cnpj" maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="00.000.000/0000-00" aria-describedby="e-cnpj"><p class="e" id="e-cnpj"></p>
+<p id="st" role="status" hidden></p>
+<div id="mais" hidden>
+<label for="bar">Nome do bar</label><input type="text" id="bar" maxlength="120" autocomplete="organization" aria-describedby="e-bar"><p class="e" id="e-bar"></p>
+<label for="endereco">Endereço</label><input type="text" id="endereco" maxlength="240" autocomplete="street-address" aria-describedby="e-endereco"><p class="e" id="e-endereco"></p>
+<label for="responsavel">Responsável</label><input type="text" id="responsavel" maxlength="120" autocomplete="name" aria-describedby="e-responsavel"><p class="e" id="e-responsavel"></p>
+<div id="soc" hidden></div></div>
 <div class="mel" aria-hidden="true"><input type="text" id="site" tabindex="-1" autocomplete="off"></div>
-<label class="c" for="autorizo"><input type="checkbox" id="autorizo" aria-describedby="e-autorizo"><span>Respondo por este estabelecimento e autorizo incluir estes dados na lista de adesões anexa ao ofício.</span></label><p class="e" id="e-autorizo"></p>
-<button id="b">Aderir ao ofício</button><p class="e" id="e-geral" role="alert"></p>
-<small>Os dados são usados só neste ofício: vão para a Prefeitura e a Abrasel SP na lista anexa e não aparecem nesta página. Para corrigir ou retirar sua adesão, fale com a Andrea, do Vezpa, que organiza a lista.</small>
+<button id="b">Continuar</button><p class="e" id="e-geral" role="alert"></p>
+<small id="leg" hidden>Ao assinar, você confirma que responde pelo estabelecimento e autoriza enviar estes dados à Prefeitura e à Abrasel SP, junto com o pedido. Para corrigir ou retirar, fale com a Andrea, do Vezpa.</small>
 </form>
 <section id="ok" tabindex="-1" hidden><h2 id="okt"></h2><p id="okp"></p>
 <a class="bt" id="wa" target="_blank" rel="noopener">Chamar outro bar no WhatsApp</a></section>
@@ -60,29 +56,48 @@ const $=i=>document.getElementById(i),L=s=>s.toUpperCase().replace(/[^0-9A-Z]/g,
 const fmt=s=>{const c=L(s);return c.slice(0,2)+(c.length>2?'.'+c.slice(2,5):'')+(c.length>5?'.'+c.slice(5,8):'')+(c.length>8?'/'+c.slice(8,12):'')+(c.length>12?'-'+c.slice(12):'')};
 const dv=(c,n)=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=(c.charCodeAt(i)-48)*p;p=p===2?9:p-1}s%=11;return s<2?0:11-s};
 const val=c=>/^[0-9A-Z]{12}\d{2}$/.test(c)&&!/^(.)\1{13}$/.test(c)&&dv(c,12)==c[12]&&dv(c,13)==c[13];
-const cs=['bar','cnpj','endereco','responsavel','autorizo'];
+const cs=['cnpj','bar','endereco','responsavel'];
+let feito='',vez=0,aberto=false;
+const T=s=>(s||'').toLowerCase().replace(/\s+/g,' ').trim().replace(/(^|[\s\/(.-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/ (D[aeo]s?|E) (?=\S)/g,m=>m.toLowerCase());
+const abrir=()=>{aberto=true;$('mais').hidden=$('leg').hidden=false;$('b').textContent='Assinar'};
+const pega=async(u)=>{const k=new AbortController,t=setTimeout(()=>k.abort(),7000);try{const r=await fetch(u,{signal:k.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
+const busca=async c=>{if(c===feito)return;feito=c;const n=++vez;
+ ['bar','endereco','responsavel'].forEach(i=>{$(i).value='';err(i,'')});$('soc').replaceChildren();$('soc').hidden=true;
+ $('st').hidden=false;$('st').textContent='Buscando os dados…';$('b').disabled=true;let d;
+ try{d=await pega('https://brasilapi.com.br/api/cnpj/v1/'+c)}catch{try{d=await pega('https://minhareceita.org/'+c)}catch{}}
+ if(n!==vez)return;$('b').disabled=false;abrir();
+ if(!d||!d.razao_social){$('st').textContent='Não achamos esse CNPJ agora. Preencha abaixo.';$('bar').focus();return}
+ const limpa=x=>(x||'').replace(/\d{11}|^\d{2}\.\d{3}\.\d{3}\s/g,'').trim(),razao=limpa(d.razao_social);
+ $('bar').value=T(d.nome_fantasia||razao).slice(0,120);
+ const rua=[d.descricao_tipo_de_logradouro,d.logradouro].filter(Boolean).join(' ');
+ $('endereco').value=T([rua,d.numero,d.complemento,d.bairro].filter(Boolean).join(', ')).slice(0,240)+(d.municipio?', '+T(d.municipio)+(d.uf?'/'+d.uf:''):'');
+ const q=(d.qsa||[]).filter(x=>x.nome_socio&&x.identificador_de_socio!==1).sort((a,b)=>/admin/i.test(b.qualificacao_socio||'')-/admin/i.test(a.qualificacao_socio||'')).map(x=>T(x.nome_socio));
+ if(q.length)$('responsavel').value=q[0];else if(String(d.codigo_natureza_juridica)==='2135')$('responsavel').value=T(razao);
+ if(q.length>1){q.slice(0,6).forEach(x=>{const e=document.createElement('button');e.type='button';e.textContent=x;e.onclick=()=>{$('responsavel').value=x;err('responsavel','')};$('soc').append(e)});$('soc').hidden=false}
+ $('st').textContent='Confira e assine. Se algo mudou, é só corrigir.'};
 const err=(i,m)=>{$('e-'+i).textContent=m;if($(i))m?$(i).setAttribute('aria-invalid','true'):$(i).removeAttribute('aria-invalid')};
 $('cnpj').addEventListener('input',e=>{const t=e.target;if(t.selectionStart===t.value.length)t.value=fmt(t.value)});
+$('cnpj').addEventListener('input',e=>{const c=L(e.target.value);err('cnpj',c.length===14&&!val(c)?'Esse CNPJ não confere. Veja os números.':'');if(c.length===14&&val(c))busca(c)});
 $('cnpj').addEventListener('blur',e=>e.target.value=fmt(e.target.value));
-cs.forEach(i=>$(i).addEventListener('input',()=>err(i,'')));
-$('wa').href='https://wa.me/?text='+encodeURIComponent('Mesas na calçada: bares e restaurantes estão pedindo à Prefeitura a prorrogação da dispensa do TPU para 2027. Leva 1 minuto para aderir: https://www.vezpabar.com.br/peticao/');
+cs.slice(1).forEach(i=>$(i).addEventListener('input',()=>err(i,'')));
+$('wa').href='https://wa.me/?text='+encodeURIComponent('Mesas na calçada: bares e restaurantes estão pedindo à Prefeitura a prorrogação da dispensa do TPU para 2027. Só precisa do CNPJ para assinar: https://www.vezpabar.com.br/peticao/');
 $('f').addEventListener('submit',async ev=>{ev.preventDefault();if($('b').disabled)return;
  const v=i=>$(i).value.trim(),c=L(v('cnpj')),E={};
- if(v('bar').length<2)E.bar='Escreva o nome do bar ou restaurante.';
+ if(val(c)&&c!==feito){busca(c);return}
+ if(aberto&&v('bar').length<2)E.bar='Escreva o nome do bar ou restaurante.';
  if(!val(c))E.cnpj=c?'Esse CNPJ não confere. Veja se falta ou sobra algum número.':'Escreva o CNPJ.';
- if(v('endereco').length<8)E.endereco='Escreva rua, número e bairro.';
- if(v('responsavel').length<5)E.responsavel='Escreva nome e sobrenome.';
- if(!$('autorizo').checked)E.autorizo='Marque a autorização para aderir.';
+ if(aberto&&v('endereco').length<8)E.endereco='Escreva rua, número e bairro.';
+ if(aberto&&v('responsavel').length<5)E.responsavel='Escreva nome e sobrenome.';
  cs.forEach(i=>err(i,E[i]||''));err('geral','');
  const p=cs.find(i=>E[i]);if(p){$(p).focus();return}
  if($('site').value)return;
  $('b').disabled=true;$('b').textContent='Enviando…';
  try{const r=await fetch(U,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify({p_bar:v('bar'),p_cnpj:c,p_endereco:v('endereco'),p_responsavel:v('responsavel'),p_autorizou:true})});
   if(!r.ok)throw 0;const d=await r.json();
-  if(d.ok){$('okt').textContent=d.repetido?'Esse CNPJ já está na lista':'Adesão registrada';
-   $('okp').textContent=d.repetido?'Não precisa preencher de novo. Se algum dado mudou, fale com a Andrea, do Vezpa.':v('bar')+' entra na lista anexa ao ofício. Quanto mais casas assinarem, mais força tem o pedido.';
+  if(d.ok){$('okt').textContent=d.repetido?'Esse CNPJ já assinou':'Assinado!';
+   $('okp').textContent=d.repetido?'Não precisa preencher de novo. Se algum dado mudou, fale com a Andrea, do Vezpa.':v('bar')+' está na petição. Agora chame outros bares: quanto mais gente, mais força.';
    $('f').reset();$('f').hidden=true;$('ok').hidden=false;$('ok').focus();scrollTo(0,$('ok').offsetTop-80)}
   else{err(d.campo||'geral',d.erro);if(d.campo)$(d.campo).focus()}
  }catch{err('geral','Não foi possível enviar. Seus dados continuam aqui: confira a internet e toque de novo.')}
- $('b').disabled=false;$('b').textContent='Aderir ao ofício'});
+ $('b').disabled=false;$('b').textContent='Assinar'});
 }</script></body></html>
