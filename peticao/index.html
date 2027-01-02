@@ -2,9 +2,9 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mesas na calçada: assine a petição</title>
-<meta name="description" content="Bares e restaurantes de São Paulo pedem a prorrogação da dispensa do TPU para 2027. Leva 1 minuto.">
+<meta name="description" content="Bares e restaurantes de São Paulo pedem a isenção do TPU em 2027. Só precisa do CNPJ.">
 <meta property="og:title" content="Mesas na calçada 2027: assine a petição">
-<meta property="og:description" content="Bares e restaurantes pedem à Prefeitura a prorrogação da dispensa do TPU. Só precisa do CNPJ.">
+<meta property="og:description" content="Bares e restaurantes pedem à Prefeitura isenção do TPU e uma reunião antes de março. Só precisa do CNPJ.">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://www.vezpabar.com.br/peticao/">
 <meta property="og:image" content="https://www.vezpabar.com.br/logo.jpg">
@@ -34,7 +34,7 @@ button:disabled{opacity:.6}small{display:block;color:var(--m);font-size:14px;mar
 <main>
 <h1>Mesas na calçada sem cobrança em 2027</h1>
 <p>A dispensa do TPU acabou em 2026 e a cobrança voltou. Só no Vezpa são R$&nbsp;12.109,50, por 8 mesas e 32 cadeiras.</p>
-<p>Assine o pedido à Prefeitura de São Paulo, com cópia para a Abrasel SP: prorrogar a dispensa (ou reduzir e parcelar), suspender a cobrança durante a análise e receber os bares em reunião.</p>
+<p>Assine o pedido à Prefeitura de São Paulo, com cópia para a Abrasel SP: <b>isenção em 2027</b> e <b>uma reunião com os bares</b> antes de a cobrança vencer, em março.</p>
 <form id="f" novalidate>
 <label for="cnpj" style="margin-top:0">CNPJ do bar ou restaurante</label><input type="text" id="cnpj" maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="00.000.000/0000-00" aria-describedby="e-cnpj"><p class="e" id="e-cnpj"></p>
 <p id="st" role="status" hidden></p>
@@ -80,7 +80,7 @@ $('cnpj').addEventListener('input',e=>{const t=e.target;if(t.selectionStart===t.
 $('cnpj').addEventListener('input',e=>{const c=L(e.target.value);err('cnpj',c.length===14&&!val(c)?'Esse CNPJ não confere. Veja os números.':'');if(c.length===14&&val(c))busca(c)});
 $('cnpj').addEventListener('blur',e=>e.target.value=fmt(e.target.value));
 cs.slice(1).forEach(i=>$(i).addEventListener('input',()=>err(i,'')));
-$('wa').href='https://wa.me/?text='+encodeURIComponent('Mesas na calçada: bares e restaurantes estão pedindo à Prefeitura a prorrogação da dispensa do TPU para 2027. Só precisa do CNPJ para assinar: https://www.vezpabar.com.br/peticao/');
+$('wa').href='https://wa.me/?text='+encodeURIComponent('Mesas na calçada: bares e restaurantes estão pedindo à Prefeitura a isenção do TPU em 2027 e uma reunião antes de a cobrança vencer, em março. Só precisa do CNPJ para assinar: https://www.vezpabar.com.br/peticao/');
 $('f').addEventListener('submit',async ev=>{ev.preventDefault();if($('b').disabled)return;
  const v=i=>$(i).value.trim(),c=L(v('cnpj')),E={};
  if(val(c)&&c!==feito){busca(c);return}
